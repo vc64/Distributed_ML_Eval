@@ -30,7 +30,20 @@ def main():
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--master", default="local[*]")
     parser.add_argument("--trees", type=int, default=50)
+    parser.add_argument("--max-depth", type=int, default=20)
     parser.add_argument("--random-state", type=int, default=42)
+    parser.add_argument(
+        "--node-count",
+        type=int,
+        default=1,
+        help="Node count (one Spark worker container per node)",
+    )
+    parser.add_argument(
+        "--node-memory",
+        help="Per-node memory limit; configured in Docker",
+    )
+    parser.add_argument("--executor-cores", type=int)
+    parser.add_argument("--executor-memory")
     parser.add_argument(
         "--results-file",
         type=Path,
@@ -40,12 +53,22 @@ def main():
 
     if args.trees < 1:
         parser.error("--trees must be positive")
+    if not 1 <= args.max_depth <= 30:
+        parser.error("--max-depth must be between 1 and 30")
+    if args.node_count < 1:
+        parser.error("--node-count must be positive")
+    if args.executor_cores is not None and args.executor_cores < 1:
+        parser.error("--executor-cores must be positive")
 
-    spark = (
+    builder = (
         SparkSession.builder.appName("CovertypeRandomForest")
         .master(args.master)
-        .getOrCreate()
     )
+    if args.executor_cores is not None:
+        builder = builder.config("spark.executor.cores", args.executor_cores)
+    if args.executor_memory is not None:
+        builder = builder.config("spark.executor.memory", args.executor_memory)
+    spark = builder.getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
 
     try:
@@ -56,6 +79,7 @@ def main():
             featuresCol="features",
             labelCol="label",
             numTrees=args.trees,
+            maxDepth=args.max_depth,
             seed=args.random_state,
         ).fit(train)
         training_seconds = time.perf_counter() - started_at
@@ -73,7 +97,14 @@ def main():
                 {
                     "timestamp": datetime.now(timezone.utc).isoformat(),
                     "model": "spark_random_forest",
+                    "spark_master": args.master,
+                    "spark_version": spark.version,
+                    "node_count": args.node_count,
+                    "node_memory": args.node_memory,
+                    "executor_cores": args.executor_cores,
+                    "executor_memory": args.executor_memory,
                     "trees": args.trees,
+                    "max_depth": args.max_depth,
                     "random_state": args.random_state,
                     "train_rows": train_rows,
                     "test_rows": len(predictions),
@@ -84,13 +115,21 @@ def main():
                 }
             ]
         )
-        write_header = not results_file.exists() or results_file.stat().st_size == 0
-        results.to_csv(results_file, mode="a", header=write_header, index=False)
+        if results_file.exists() and results_file.stat().st_size > 0:
+            results = pd.concat(
+                [pd.read_csv(results_file), results],
+                ignore_index=True,
+            )
+        results.to_csv(results_file, index=False)
 
         print(f"train_rows: {train_rows}")
         print(f"test_rows: {len(predictions)}")
         print(f"features: {len(feature_cols)}")
         print(f"trees: {args.trees}")
+        print(f"max_depth: {args.max_depth}")
+        print(f"node_count: {args.node_count}")
+        print(f"executor_cores: {args.executor_cores}")
+        print(f"executor_memory: {args.executor_memory}")
         print(f"training_seconds: {training_seconds:.3f}")
         print(f"accuracy: {accuracy:.4f}")
         print(f"macro_f1: {macro_f1:.4f}")
