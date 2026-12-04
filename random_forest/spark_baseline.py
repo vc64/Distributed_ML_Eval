@@ -12,7 +12,7 @@ from pyspark.sql import SparkSession
 from pyspark.sql.functions import col
 
 
-def load_data(spark, data_dir):
+def load_data(spark, data_dir, num_partitions):
     data_dir = Path(data_dir)
     train_data = spark.read.parquet(str(data_dir / "train_data.parquet"))
     test_data = spark.read.parquet(str(data_dir / "test_data.parquet"))
@@ -20,7 +20,7 @@ def load_data(spark, data_dir):
     assembler = VectorAssembler(inputCols=feature_cols, outputCol="features")
     train = assembler.transform(train_data).select(
         "features", col("label").cast("double").alias("label")
-    ).cache()
+    ).repartition(num_partitions).cache()
     test = assembler.transform(test_data)
     return train, test, feature_cols
 
@@ -29,6 +29,7 @@ def main():
     parser = argparse.ArgumentParser(description="Train a Spark random forest")
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--master", default="local[*]")
+    parser.add_argument("--driver-host")
     parser.add_argument("--trees", type=int, default=50)
     parser.add_argument("--max-depth", type=int, default=20)
     parser.add_argument("--random-state", type=int, default=42)
@@ -37,6 +38,12 @@ def main():
         type=int,
         default=1,
         help="Node count (one Spark worker container per node)",
+    )
+    parser.add_argument(
+        "--node-cores",
+        type=int,
+        default=1,
+        help="Spark cores available on each worker; configure workers separately",
     )
     parser.add_argument(
         "--node-memory",
@@ -57,13 +64,17 @@ def main():
         parser.error("--max-depth must be between 1 and 30")
     if args.node_count < 1:
         parser.error("--node-count must be positive")
+    if args.node_cores < 1:
+        parser.error("--node-cores must be positive")
     if args.executor_cores is not None and args.executor_cores < 1:
         parser.error("--executor-cores must be positive")
 
-    builder = (
-        SparkSession.builder.appName("CovertypeRandomForest")
-        .master(args.master)
-    )
+    builder = SparkSession.builder.appName("CovertypeRandomForest").master(args.master)
+    if args.driver_host:
+        builder = (
+            builder.config("spark.driver.host", args.driver_host)
+            .config("spark.driver.bindAddress", "0.0.0.0")
+        )
     if args.executor_cores is not None:
         builder = builder.config("spark.executor.cores", args.executor_cores)
     if args.executor_memory is not None:
@@ -72,8 +83,14 @@ def main():
     spark.sparkContext.setLogLevel("WARN")
 
     try:
-        train, test, feature_cols = load_data(spark, args.data_dir)
+        preparation_started_at = time.perf_counter()
+        train, test, feature_cols = load_data(
+            spark,
+            args.data_dir,
+            args.node_count * args.node_cores,
+        )
         train_rows = train.count()
+        data_prep_seconds = time.perf_counter() - preparation_started_at
         started_at = time.perf_counter()
         forest = RandomForestClassifier(
             featuresCol="features",
@@ -100,6 +117,7 @@ def main():
                     "spark_master": args.master,
                     "spark_version": spark.version,
                     "node_count": args.node_count,
+                    "node_cores": args.node_cores,
                     "node_memory": args.node_memory,
                     "executor_cores": args.executor_cores,
                     "executor_memory": args.executor_memory,
@@ -109,6 +127,8 @@ def main():
                     "train_rows": train_rows,
                     "test_rows": len(predictions),
                     "features": len(feature_cols),
+                    "train_partitions": args.node_count * args.node_cores,
+                    "data_prep_seconds": f"{data_prep_seconds:.6f}",
                     "training_seconds": f"{training_seconds:.6f}",
                     "accuracy": f"{accuracy:.6f}",
                     "macro_f1": f"{macro_f1:.6f}",
@@ -128,8 +148,12 @@ def main():
         print(f"trees: {args.trees}")
         print(f"max_depth: {args.max_depth}")
         print(f"node_count: {args.node_count}")
+        print(f"node_cores: {args.node_cores}")
+        print(f"node_memory: {args.node_memory}")
         print(f"executor_cores: {args.executor_cores}")
         print(f"executor_memory: {args.executor_memory}")
+        print(f"train_partitions: {args.node_count * args.node_cores}")
+        print(f"data_prep_seconds: {data_prep_seconds:.3f}")
         print(f"training_seconds: {training_seconds:.3f}")
         print(f"accuracy: {accuracy:.4f}")
         print(f"macro_f1: {macro_f1:.4f}")

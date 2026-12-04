@@ -1,11 +1,106 @@
 # Random Forest
 
-From the repository root, prepare the fixed data split:
+## what
+
+Trains the same Covertype rf model with Spark, while changing the number of worker containers (each with 1 CPU code and 1 GiB mem) from 1, 2, 4, 8. couldn't really figure out separating the containers onto different nodes so the containers are on simulated nodes.
+
+Uses 50 trees, max depth 20, random seed 42.
+Records data prep time, fitting time, and accuracy + macro F1.
+
+## files
+
+- `rf_load_data.py` downloads Covertype, makes a reproducible stratified
+  80/20 train/test split, and writes parquet files under `data/`
+- `spark_baseline.py` reads those files, assembles feature vectors, partitions
+  training data to match worker cores, trains Spark MLlib's random forest,
+  evaluates the test set, and records the run
+- `docker-compose.yml` starts the Spark master, scalable worker containers,
+  and a client container that runs the Spark driver
+- `Dockerfile.spark` and `requirements-spark.txt` define the shared Spark
+  runtime image used by those containers
+- `run_baseline.py` and `sk_model.py` are the old code, not used for anything anymore. Couldn't really figure out the scaling
+
+## Spark roles
+
+The client container runs the driver, which builds the job and asks the master for resources. The master assigns work to Spark workers (the simulated nodes); workers launch executors that run the training tasks. The parquet data is mounted into the client and worker containers. The driver collects test predictions to calculate metrics.
+
+The split is created once and reused for all runs. Training data is
+repartitioned to `worker count × cores per worker` because the parquet input
+originally exposed only two Spark partitions. Repartitioning gives Spark
+enough tasks to schedule across the configured cores. Its time is included in
+`data_prep_seconds`; `training_seconds` measures the forest's `.fit()` call.
+Add those two fields to estimate preparation-plus-fit time; Spark startup and
+test evaluation are outside those timers.
+
+From the repository root, prepare the fixed, stratified Covertype split:
 
 ```bash
 .venv/bin/python random_forest/rf_load_data.py
 ```
 
+The Spark local baseline runs with:
+
+```bash
+.venv/bin/python random_forest/spark_baseline.py \
+  --master 'local[4]' --node-cores 4
+```
+
+## Docker Spark Cluster
+
+Install Docker Engine/Desktop and the Docker Compose plugin. Build and start
+one master, one worker, and the client container:
+
+```bash
+docker compose -f random_forest/docker-compose.yml up -d --build --scale spark-worker=1
+```
+
+Wait for the worker to register; the Spark master UI is at
+`http://localhost:8080`. Run the baseline from the client container:
+
+```bash
+docker compose -f random_forest/docker-compose.yml exec spark-client \
+  python /app/spark_baseline.py \
+  --data-dir /data \
+  --master spark://spark-master:7077 \
+  --driver-host spark-client \
+  --trees 50 \
+  --max-depth 20 \
+  --random-state 42 \
+  --node-count 1 \
+  --node-cores 1 \
+  --node-memory 1280m \
+  --executor-cores 1 \
+  --executor-memory 768m
+```
+
+For each scaling point, update the worker count and matching `--node-count`.
+For example, for two workers:
+
+```bash
+docker compose -f random_forest/docker-compose.yml up -d --scale spark-worker=2
+docker compose -f random_forest/docker-compose.yml exec spark-client \
+  python /app/spark_baseline.py --data-dir /data \
+  --master spark://spark-master:7077 --driver-host spark-client \
+  --trees 50 --max-depth 20 --random-state 42 \
+  --node-count 2 --node-cores 1 --node-memory 1280m \
+  --executor-cores 1 --executor-memory 768m
+```
+
+Repeat with worker/node counts `1`, `2`, `4`, and `8`, scaling the Compose
+service before each run. By default,
+manual runs append to `results/spark_random_forest_runs.csv` on the host.
+Shut down the cluster when finished:
+
+```bash
+docker compose -f random_forest/docker-compose.yml down
+```
+
+These are simulated nodes on one physical host, so the containers share its
+hardware. The existing `distributed_test` ping demo is separate from this
+Spark cluster.
+
 ## AI use
 
-GitHub Copilot assisted with code generation in this folder, mainly with run_baseline.py and assistance with Spark + Docker. I (Luke Hou) am responsible for reviewing and understanding the code and for validating results for Random Forest.
+GitHub Copilot assisted with code generation in this folder, mainly with
+`run_baseline.py` and assistance with Spark and Docker. I am responsible for
+reviewing and understanding the code and validating the rf results.

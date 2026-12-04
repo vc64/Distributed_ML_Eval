@@ -1,0 +1,50 @@
+services:
+  spark-master:
+    build:
+      context: .
+      dockerfile: Dockerfile.spark
+    image: distributed-ml-eval-spark:4.3.0
+    command:
+      - spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+    ports:
+      - "7077:7077"
+      - "8080:8080"
+    cpus: 1.0
+    mem_limit: 768m
+
+  spark-worker:
+    image: distributed-ml-eval-spark:4.3.0
+    depends_on:
+      - spark-master
+    command:
+      - spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --cores
+      - "${SPARK_WORKER_CORES:-1}"
+      - --memory
+      - "${SPARK_WORKER_MEMORY:-1g}"
+      - --webui-port
+      - "8081"
+      - spark://spark-master:7077
+    cpus: "${SPARK_WORKER_CPU_LIMIT:-1.0}"
+    mem_limit: "${SPARK_WORKER_CONTAINER_MEMORY:-1280m}"
+    volumes:
+      - ../data:/data:ro
+
+  spark-client:
+    image: distributed-ml-eval-spark:4.3.0
+    depends_on:
+      - spark-master
+    command: ["sleep", "infinity"]
+    cpus: 2.0
+    mem_limit: 2g
+    volumes:
+      - ../data:/data:ro
+      - ../results:/app/results
