@@ -1,6 +1,6 @@
 __pycache__/
 *.py[cod]
 data/
-results/
+# results/
 .venv/
 .vscode/
