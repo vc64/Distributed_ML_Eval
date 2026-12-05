@@ -28,6 +28,12 @@ def main():
     parser = argparse.ArgumentParser(description="Train a Covertype random-forest baseline")
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--trees", type=int, default=50)
+    parser.add_argument(
+        "--max-depth",
+        type=int,
+        default=20,
+        help="Match Spark's maxDepth; Spark caps it at 30",
+    )
     parser.add_argument("--random-state", type=int, default=42)
     parser.add_argument(
         "--results-file",
@@ -38,6 +44,8 @@ def main():
 
     if args.trees < 1:
         parser.error("--trees must be positive")
+    if args.max_depth < 1:
+        parser.error("--max-depth must be positive")
 
     features_train, features_test, labels_train, labels_test = load_data(args.data_dir)
 
@@ -46,6 +54,7 @@ def main():
         features_train,
         labels_train,
         n_estimators=args.trees,
+        max_depth=args.max_depth,
         random_state=args.random_state,
     )
     training_seconds = time.perf_counter() - started_at
@@ -62,6 +71,7 @@ def main():
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "model": "sklearn_random_forest",
                 "trees": args.trees,
+                "max_depth": args.max_depth,
                 "random_state": args.random_state,
                 "train_rows": len(labels_train),
                 "test_rows": len(labels_test),
@@ -79,6 +89,7 @@ def main():
     print(f"test_rows: {len(labels_test)}")
     print(f"features: {features_train.shape[1]}")
     print(f"trees: {args.trees}")
+    print(f"max_depth: {args.max_depth}")
     print(f"training_seconds: {training_seconds:.3f}")
     print(f"accuracy: {accuracy:.4f}")
     print(f"macro_f1: {macro_f1:.4f}")

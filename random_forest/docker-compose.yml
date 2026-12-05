@@ -1,3 +1,29 @@
+# Core pinning. Defaults fit a 16-core hybrid CPU (cores 0-3: P-cores,
+# 4-11: E-cores, 12-15: low-power E-cores): master=0, client/driver=1-2,
+# spark-worker-N=N+3 (4-11), sklearn=4. Every training core is the same core
+# type. sklearn shares a core with spark-worker-1, so never run the two
+# baselines at the same time. On another host, check `lscpu -e=CPU,MAXMHZ`
+# and override these in random_forest/.env (see .env.example).
+# cpuset pins each container to its cores; cpus caps the CPU time it uses.
+x-spark-worker: &spark-worker
+  image: distributed-ml-eval-spark:4.3.0
+  depends_on:
+    - spark-master
+  command:
+    - spark-class
+    - org.apache.spark.deploy.worker.Worker
+    - --cores
+    - "${SPARK_WORKER_CORES:-1}"
+    - --memory
+    - "${SPARK_WORKER_MEMORY:-1g}"
+    - --webui-port
+    - "8081"
+    - spark://spark-master:7077
+  cpus: "${SPARK_WORKER_CPU_LIMIT:-1.0}"
+  mem_limit: "${SPARK_WORKER_CONTAINER_MEMORY:-1280m}"
+  volumes:
+    - ../data:/data:ro
+
 services:
   spark-master:
     build:
@@ -16,35 +42,74 @@ services:
     ports:
       - "7077:7077"
       - "8080:8080"
+    cpuset: "${MASTER_CPUSET:-0}"
     cpus: 1.0
     mem_limit: 768m
 
-  spark-worker:
-    image: distributed-ml-eval-spark:4.3.0
-    depends_on:
-      - spark-master
-    command:
-      - spark-class
-      - org.apache.spark.deploy.worker.Worker
-      - --cores
-      - "${SPARK_WORKER_CORES:-1}"
-      - --memory
-      - "${SPARK_WORKER_MEMORY:-1g}"
-      - --webui-port
-      - "8081"
-      - spark://spark-master:7077
-    cpus: "${SPARK_WORKER_CPU_LIMIT:-1.0}"
-    mem_limit: "${SPARK_WORKER_CONTAINER_MEMORY:-1280m}"
-    volumes:
-      - ../data:/data:ro
+  spark-worker-1:
+    <<: *spark-worker
+    hostname: spark-worker-1
+    cpuset: "${WORKER1_CPUSET:-4}"
+
+  spark-worker-2:
+    <<: *spark-worker
+    hostname: spark-worker-2
+    cpuset: "${WORKER2_CPUSET:-5}"
+
+  spark-worker-3:
+    <<: *spark-worker
+    hostname: spark-worker-3
+    cpuset: "${WORKER3_CPUSET:-6}"
+
+  spark-worker-4:
+    <<: *spark-worker
+    hostname: spark-worker-4
+    cpuset: "${WORKER4_CPUSET:-7}"
+
+  spark-worker-5:
+    <<: *spark-worker
+    hostname: spark-worker-5
+    cpuset: "${WORKER5_CPUSET:-8}"
+
+  spark-worker-6:
+    <<: *spark-worker
+    hostname: spark-worker-6
+    cpuset: "${WORKER6_CPUSET:-9}"
+
+  spark-worker-7:
+    <<: *spark-worker
+    hostname: spark-worker-7
+    cpuset: "${WORKER7_CPUSET:-10}"
+
+  spark-worker-8:
+    <<: *spark-worker
+    hostname: spark-worker-8
+    cpuset: "${WORKER8_CPUSET:-11}"
 
   spark-client:
     image: distributed-ml-eval-spark:4.3.0
     depends_on:
       - spark-master
     command: ["sleep", "infinity"]
+    cpuset: "${CLIENT_CPUSET:-1-2}"
     cpus: 2.0
     mem_limit: 2g
+    volumes:
+      - ../data:/data:ro
+      - ../results:/app/results
+
+  # Single-node scikit-learn baseline: same image, one pinned core, and the
+  # same memory limit as one Spark worker container.
+  sklearn:
+    image: distributed-ml-eval-spark:4.3.0
+    command: ["sleep", "infinity"]
+    cpuset: "${SKLEARN_CPUSET:-4}"
+    cpus: 1.0
+    mem_limit: "${SPARK_WORKER_CONTAINER_MEMORY:-1280m}"
+    environment:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
     volumes:
       - ../data:/data:ro
       - ../results:/app/results

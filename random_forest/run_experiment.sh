@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Runs the scikit-learn baseline and the Spark random forest with 1, 2, 4 and
+# 8 workers, ROUNDS times (default 2). Even rounds run the configurations in
+# reverse order, so drift over time (heat, battery, background load) shows up
+# as a difference between rounds instead of favoring one configuration.
+#
+# Usage, from the repository root:
+#   bash random_forest/run_experiment.sh            # 2 rounds
+#   ROUNDS=3 bash random_forest/run_experiment.sh
+#
+# Results append to results/random_forest_runs.csv (scikit-learn) and
+# results/spark_random_forest_runs.csv (Spark). Host details go to
+# results/host_info.txt.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+ROUNDS=${ROUNDS:-2}
+DC="docker compose -f random_forest/docker-compose.yml"
+OWNER="$(id -u):$(id -g)"
+
+# Create these as the current user; otherwise Docker creates the bind-mount
+# folders as root and the data loader cannot write into them.
+mkdir -p data results
+
+{
+  echo "== $(date -Is)"
+  lscpu | grep -E "Model name|^CPU\(s\)"
+  lscpu -e=CPU,CORE,MAXMHZ 2>/dev/null || true
+  cat /sys/class/power_supply/*/online 2>/dev/null | sed 's/^/power_online: /' || true
+  powerprofilesctl get 2>/dev/null | sed 's/^/power_profile: /' || true
+  free -g
+  $DC config | grep cpuset
+} >> results/host_info.txt
+
+$DC build -q
+
+if [ ! -f data/train_data.parquet ]; then
+  echo "== preparing data"
+  $DC run --rm --no-deps -e SCIKIT_LEARN_DATA=/tmp/skd \
+    -v "$PWD:/work" -w /work sklearn \
+    sh -c "python random_forest/rf_load_data.py && chown -R $OWNER data"
+fi
+
+wait_for_workers() {
+  local want=$1 alive=""
+  for _ in $(seq 90); do
+    alive=$(curl -s localhost:8080/json/ 2>/dev/null \
+      | python3 -c "import json,sys; print(json.load(sys.stdin)['aliveworkers'])" 2>/dev/null || true)
+    [ "$alive" = "$want" ] && return 0
+    sleep 2
+  done
+  echo "expected $want alive Spark workers, master reports '${alive}'" >&2
+  return 1
+}
+
+run_sklearn() {
+  echo "== round $1: sklearn"
+  $DC stop $(for i in $(seq 1 8); do echo spark-worker-$i; done) spark-client >/dev/null 2>&1 || true
+  $DC up -d sklearn >/dev/null 2>&1
+  $DC exec -T sklearn python /app/run_baseline.py --data-dir /data \
+    --trees 50 --max-depth 20 --random-state 42 \
+    | grep -E "training_seconds|accuracy|macro_f1"
+  $DC stop sklearn >/dev/null 2>&1
+}
+
+run_spark() {
+  local round=$1 n=$2
+  echo "== round $round: spark, $n workers"
+  if [ "$n" -lt 8 ]; then
+    $DC stop $(for i in $(seq $((n + 1)) 8); do echo spark-worker-$i; done) >/dev/null 2>&1 || true
+  fi
+  $DC up -d spark-master spark-client \
+    $(for i in $(seq 1 "$n"); do echo spark-worker-$i; done) >/dev/null 2>&1
+  wait_for_workers "$n"
+  $DC exec -T spark-client python /app/spark_baseline.py --data-dir /data \
+    --master spark://spark-master:7077 --driver-host spark-client \
+    --trees 50 --max-depth 20 --random-state 42 \
+    --node-count "$n" --node-cores 1 --node-memory 1280m \
+    --executor-cores 1 --executor-memory 768m 2>&1 \
+    | grep -E "^(data_prep_seconds|training_seconds|accuracy|macro_f1)|Exception" || true
+}
+
+for round in $(seq 1 "$ROUNDS"); do
+  if [ $((round % 2)) -eq 1 ]; then
+    order="sklearn 1 2 4 8"
+  else
+    order="8 4 2 1 sklearn"
+  fi
+  for config in $order; do
+    if [ "$config" = sklearn ]; then
+      run_sklearn "$round"
+    else
+      run_spark "$round" "$config"
+    fi
+  done
+done
+
+# Containers write results as root; hand the files back to the current user.
+$DC run --rm --no-deps -v "$PWD/results:/r" sklearn chown -R "$OWNER" /r
+$DC down >/dev/null 2>&1
+echo "== done"

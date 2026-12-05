@@ -1,4 +1,4 @@
-def train_forest(features, labels, n_estimators=50, random_state=42):
+def train_forest(features, labels, n_estimators=50, max_depth=20, random_state=42):
     from sklearn.ensemble import RandomForestClassifier
 
     if n_estimators < 1:
@@ -6,6 +6,7 @@ def train_forest(features, labels, n_estimators=50, random_state=42):
 
     forest = RandomForestClassifier(
         n_estimators=n_estimators,
+        max_depth=max_depth,
         random_state=random_state,
         n_jobs=1,
     )
