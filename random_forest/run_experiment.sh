@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Runs the scikit-learn baseline and the Spark random forest with 1, 2, 4 and
-# 8 workers, ROUNDS times (default 2). Even rounds run the configurations in
-# reverse order, so drift over time (heat, battery, background load) shows up
-# as a difference between rounds instead of favoring one configuration.
+# Runs the scikit-learn baseline and both Spark random forests (MLlib and
+# tree-parallel) with 1, 2, 4 and 8 workers, ROUNDS times (default 2). Even
+# rounds run the configurations in reverse order, so drift over time (heat,
+# battery, background load) shows up as a difference between rounds instead
+# of favoring one configuration.
 #
 # Usage, from the repository root:
 #   bash random_forest/run_experiment.sh            # 2 rounds
 #   ROUNDS=3 bash random_forest/run_experiment.sh
 #
-# Results append to results/random_forest_runs.csv (scikit-learn) and
-# results/spark_random_forest_runs.csv (Spark). Host details go to
-# results/host_info.txt.
+# Results append to results/random_forest_runs.csv (scikit-learn),
+# results/spark_random_forest_runs.csv (Spark MLlib) and
+# results/spark_tree_parallel_runs.csv (Spark tree-parallel). Host details go
+# to results/host_info.txt.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -78,6 +80,16 @@ run_spark() {
     --node-count "$n" --node-cores 1 --node-memory 1280m \
     --executor-cores 1 --executor-memory 768m 2>&1 \
     | grep -E "^(data_prep_seconds|training_seconds|accuracy|macro_f1)|Exception" || true
+
+  echo "== round $round: spark tree-parallel, $n workers"
+  # Smaller executor heap: the JVM does little here, and each worker's
+  # Python process needs ~350 MB of the container's memory outside it.
+  $DC exec -T spark-client python /app/spark_tree_parallel.py --data-dir /data \
+    --master spark://spark-master:7077 --driver-host spark-client \
+    --trees 50 --max-depth 20 --random-state 42 \
+    --node-count "$n" --node-cores 1 --node-memory 1280m \
+    --executor-cores 1 --executor-memory 512m 2>&1 \
+    | grep -E "^(hosts_used|task_load_seconds_max|task_fit_seconds_max|training_seconds|accuracy|macro_f1)|Exception" || true
 }
 
 for round in $(seq 1 "$ROUNDS"); do

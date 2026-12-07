@@ -14,6 +14,9 @@ Records data prep time, fitting time, and accuracy + macro F1.
 - `spark_baseline.py` reads those files, assembles feature vectors, partitions
   training data to match worker cores, trains Spark MLlib's random forest,
   evaluates the test set, and records the run
+- `spark_tree_parallel.py` trains the forest tree-parallel on Spark: each
+  task reads the full training set and fits its share of the trees with
+  scikit-learn, and the driver collects them (see below)
 - `docker-compose.yml` starts the Spark master, scalable worker containers,
   and a client container that runs the Spark driver
 - `Dockerfile.spark` and `requirements-spark.txt` define the shared Spark
@@ -135,6 +138,40 @@ Shut down the cluster when finished:
 ```bash
 docker compose -f random_forest/docker-compose.yml down
 ```
+
+## Tree-parallel Spark forest
+
+Spark MLlib splits the training *rows* across workers and grows all trees one
+level at a time. Every level is a Spark job that ends in a shuffle and a
+driver round trip, so most of its time is fixed overhead that more workers do
+not reduce. `spark_tree_parallel.py` splits the *trees* instead: Spark only
+hands each worker a list of tree seeds. Each worker reads the whole training
+set from its `/data` mount and fits its trees with scikit-learn, without
+talking to other workers. The driver collects the trees (about 2.6 MB each)
+and averages their class probabilities.
+
+Bootstrap samples and seeds are drawn exactly as scikit-learn's
+`RandomForestClassifier` draws them, so the forest is identical to the
+single-core baseline (same predictions). The trade-off is that every worker
+must hold the full training set: about 350 MB of Python memory per worker
+here, which is why it uses a 512m executor heap. Row-parallel MLlib is still
+needed when the data does not fit on one machine.
+
+```bash
+docker compose -f random_forest/docker-compose.yml exec spark-client \
+  python /app/spark_tree_parallel.py --data-dir /data \
+  --master spark://spark-master:7077 --driver-host spark-client \
+  --trees 50 --max-depth 20 --random-state 42 \
+  --node-count 2 --node-cores 1 --node-memory 1280m \
+  --executor-cores 1 --executor-memory 512m
+```
+
+Runs append to `results/spark_tree_parallel_runs.csv`. `training_seconds` is
+the wall time of the Spark job, including each task's data load
+(`task_load_seconds_max`) and Python worker startup; `task_fit_seconds_max`
+is the slowest task's fitting time. With 50 trees, work splits unevenly past a
+few workers (8 workers: 7 trees on some, 6 on others), and more than 50
+workers cannot help.
 
 ## scikit-learn baseline
 
