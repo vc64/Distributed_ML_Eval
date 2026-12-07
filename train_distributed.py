@@ -109,9 +109,15 @@ def main():
         dist.barrier()
     train_sec = time.perf_counter() - t0
 
-    # record training peak RSS before loading test set so test data doesn't inflate it
     peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
     print(f"[Rank {rank}/{world_size}] time={train_sec:.2f}s | peak_rss={peak_mb:.1f} MB")
+
+    # capture the highest peak RSS across all workers
+    max_rss_mb = peak_mb
+    if is_distributed:
+        rss_tensor = torch.tensor([peak_mb], dtype=torch.float32)
+        dist.all_reduce(rss_tensor, op=dist.ReduceOp.MAX)
+        max_rss_mb = rss_tensor.item()
 
     if rank == 0:
         test_loader, _ = build_dataloader(
@@ -122,12 +128,29 @@ def main():
             use_mmap=args.use_mmap,
             shuffle=False,
         )
-        # unwrap DDP so rank 0 can run inference without triggering DDP sync hooks
         eval_model = model.module if is_distributed else model
         test_acc, test_f1 = evaluate(eval_model, test_loader)
         print(f"[Rank 0] test_acc={test_acc:.4f} | test_macro_f1={test_f1:.4f}")
 
-    # clean up distributed
+        out_path = Path(args.results_file)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        write_header = not out_path.exists()
+
+        with out_path.open("a", newline="") as f:
+            writer = csv.writer(f)
+            if write_header:
+                writer.writerow([
+                    "model", "world_size", "trial", "global_batch_size",
+                    "local_batch_size", "epochs", "lr", "mem_limit",
+                    "train_sec", "max_peak_rss_mb", "test_acc", "test_macro_f1",
+                ])
+            writer.writerow([
+                args.model, world_size, args.trial, args.global_batch_size,
+                local_batch_size, args.epochs, args.lr, args.mem_limit,
+                round(train_sec, 4), round(max_rss_mb, 2),
+                round(test_acc, 4), round(test_f1, 4),
+            ])
+
     if is_distributed:
         dist.barrier()
         dist.destroy_process_group()
