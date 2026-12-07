@@ -1,12 +1,10 @@
 from sklearn.datasets import fetch_covtype
 import pandas as pd
-from torch.utils.data import Dataset, DataLoader
-import torch
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 import numpy as np
 
-from load_data_util import build_dataloader
+from logreg_mlp.load_data_util import build_dataloader
 
 # load dataset using sklearn, first time will take a while due to download time
 covtype = fetch_covtype()

@@ -33,7 +33,7 @@ def write_compose_file(world_size, cfg, trial):
         "x-worker-common: &worker-common",
         f"  image: {IMAGE_NAME}",
         "  volumes:",
-        "    - ./data:/app/data:ro",
+        "    - ../data:/app/data:ro",
         "    - ./results:/app/results",
         "  networks:",
         "    - ml_net",
