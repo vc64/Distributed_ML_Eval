@@ -1,0 +1,41 @@
+== 2026-12-07T16:32:13-05:00
+CPU(s):                                  20
+Model name:                              Cortex-X925
+CPU(s) scaling MHz:                      100%
+Model name:                              Cortex-A725
+CPU(s) scaling MHz:                      100%
+CPU CORE    MAXMHZ
+  0    0 2808.0000
+  1    1 2808.0000
+  2    2 2808.0000
+  3    3 2808.0000
+  4    4 2808.0000
+  5    0 3900.0000
+  6    1 3900.0000
+  7    2 3900.0000
+  8    3 3900.0000
+  9    4 3900.0000
+ 10    5 2808.0000
+ 11    6 2808.0000
+ 12    7 2808.0000
+ 13    8 2808.0000
+ 14    9 2808.0000
+ 15    5 3900.0000
+ 16    6 3900.0000
+ 17    7 3900.0000
+ 18    8 3900.0000
+ 19    9 3900.0000
+               total        used        free      shared  buff/cache   available
+Mem:             121          47          52           0          22          73
+Swap:             15           0          15
+    cpuset: "5"
+    cpuset: 1-2
+    cpuset: "0"
+    cpuset: "5"
+    cpuset: "6"
+    cpuset: "7"
+    cpuset: "8"
+    cpuset: "9"
+    cpuset: "15"
+    cpuset: "16"
+    cpuset: "17"
