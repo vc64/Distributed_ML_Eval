@@ -181,7 +181,7 @@ def save_single(plot_fn, agg, workers, out_path: Path):
 
 def main():
     parser = argparse.ArgumentParser(description="Plot PyTorch DDP scaling results.")
-    parser.add_argument("--csv", type=Path, default=Path("results/scaling_results_multi_trial.csv"))
+    parser.add_argument("--csv", type=Path, default=Path("results/scaling_results_extended.csv"))
     parser.add_argument("--out-dir", type=Path, default=Path("results/plots"))
     args = parser.parse_args()
 
