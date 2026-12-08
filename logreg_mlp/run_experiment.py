@@ -9,11 +9,11 @@ MODELS = [
     {"model": "logreg", "lr": 0.05, "epochs": 15, "global_batch_size": 2048},
     {"model": "mlp", "lr": 0.003, "epochs": 20, "global_batch_size": 2048},
 ]
-WORKER_COUNTS = [1, 2, 4, 8]
+WORKER_COUNTS = [1, 2, 3, 4, 6, 8, 16]
 TRIALS = 3
 MEM_LIMIT = "1g"
 CPUS_PER_WORKER = "1.0"
-RESULTS_FILE = "results/scaling_results.csv"
+RESULTS_FILE = "results/scaling_results_extended.csv"
 
 
 def write_compose_file(world_size, cfg, trial):

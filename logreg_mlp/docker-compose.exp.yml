@@ -11,11 +11,11 @@ x-worker-common: &worker-common
   environment: &common-env
     MASTER_ADDR: worker0
     MASTER_PORT: "29500"
-    WORLD_SIZE: "8"
+    WORLD_SIZE: "16"
     OMP_NUM_THREADS: "1"
     MKL_NUM_THREADS: "1"
     GLOO_SOCKET_IFNAME: eth0
-  command: ["--model", "mlp", "--global-batch-size", "2048", "--epochs", "20", "--lr", "0.003", "--trial", "3", "--mem-limit", "1g", "--results-file", "results/scaling_results.csv"]
+  command: ["--model", "mlp", "--global-batch-size", "2048", "--epochs", "20", "--lr", "0.003", "--trial", "3", "--mem-limit", "1g", "--results-file", "results/scaling_results_extended.csv"]
 
 services:
   worker0:
@@ -58,6 +58,46 @@ services:
     environment:
       <<: *common-env
       RANK: "7"
+  worker8:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "8"
+  worker9:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "9"
+  worker10:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "10"
+  worker11:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "11"
+  worker12:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "12"
+  worker13:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "13"
+  worker14:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "14"
+  worker15:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "15"
 
 networks:
   ml_net:
