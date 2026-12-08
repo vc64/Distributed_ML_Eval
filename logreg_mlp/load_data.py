@@ -1,3 +1,5 @@
+import os
+
 from sklearn.datasets import fetch_covtype
 import pandas as pd
 from sklearn.model_selection import train_test_split
@@ -56,6 +58,7 @@ X_train.iloc[:, :10] = scaler.fit_transform(X_train.iloc[:, :10])
 X_test.iloc[:, :10] = scaler.transform(X_test.iloc[:, :10])
 
 data_dir = "data"
+os.makedirs(data_dir, exist_ok=True)
 np.save("data/X_train.npy", X_train.astype(np.float32))
 np.save("data/y_train.npy", y_train.astype(np.int64))
 np.save("data/X_test.npy", X_test.astype(np.float32))
