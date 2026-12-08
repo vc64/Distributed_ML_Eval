@@ -1,0 +1,50 @@
+{
+  "run_id": "20261208T035147-mllib-10",
+  "model": "spark_random_forest",
+  "node_count": 10,
+  "fit_start": 1796719925.8048294,
+  "fit_end": 1796719989.443399,
+  "branches_total": 210963,
+  "workers": {
+    "spark-worker-2": {
+      "rows_held": 46481,
+      "rows_read": 1174243
+    },
+    "spark-worker-4": {
+      "rows_held": 46481,
+      "rows_read": 1174261
+    },
+    "spark-worker-10": {
+      "rows_held": 46481,
+      "rows_read": 1174269
+    },
+    "spark-worker-3": {
+      "rows_held": 46480,
+      "rows_read": 1174270
+    },
+    "spark-worker-5": {
+      "rows_held": 46481,
+      "rows_read": 1174296
+    },
+    "spark-worker-7": {
+      "rows_held": 46481,
+      "rows_read": 1174242
+    },
+    "spark-worker-8": {
+      "rows_held": 46481,
+      "rows_read": 1174275
+    },
+    "spark-worker-1": {
+      "rows_held": 46481,
+      "rows_read": 1174272
+    },
+    "spark-worker-6": {
+      "rows_held": 46481,
+      "rows_read": 1174287
+    },
+    "spark-worker-9": {
+      "rows_held": 46481,
+      "rows_read": 1174269
+    }
+  }
+}
