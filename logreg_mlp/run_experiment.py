@@ -1,5 +1,6 @@
 import subprocess
 from pathlib import Path
+import argparse
 
 IMAGE_NAME = "distributed_ml_eval:latest"
 COMPOSE_FILE = Path("docker-compose.exp.yml")
@@ -10,13 +11,12 @@ MODELS = [
     {"model": "mlp", "lr": 0.003, "epochs": 20, "global_batch_size": 2048},
 ]
 WORKER_COUNTS = [1, 2, 3, 4, 6, 8, 12, 16]
-TRIALS = 1
 MEM_LIMIT = "1g"
 CPUS_PER_WORKER = "1.0"
-RESULTS_FILE = "results/scaling_results_no_sync.csv"
+RESULTS_FILE = "results/scaling_results.csv"
 
 
-def write_compose_file(world_size, cfg, trial):
+def write_compose_file(world_size, cfg, trial, no_sync=False):
     # write the docker compose per experiment
     cmd_args = [
         f'"--model"', f'"{cfg["model"]}"',
@@ -27,6 +27,10 @@ def write_compose_file(world_size, cfg, trial):
         f'"--mem-limit"', f'"{MEM_LIMIT}"',
         f'"--results-file"', f'"{RESULTS_FILE}"',
     ]
+
+    if no_sync:
+        cmd_args.append('"--no-sync"')
+
     cmd_str = ", ".join(cmd_args)
 
     lines = [
@@ -75,6 +79,13 @@ def run_cmd(cmd, check=True):
     return subprocess.run(cmd, check=check)
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--no-sync", action="store_true", help="Disable DDP AllReduce for timing breakdown")
+    parser.add_argument("--trials", type=int, default=3, help="Number of trials per configuration")
+    args = parser.parse_args()
+
+    RESULTS_FILE = RESULTS_FILE.split(".csv")[0] + "_no_sync.csv" if args.no_sync else RESULTS_FILE
+
     Path("results").mkdir(exist_ok=True)
 
     # build docker image once before running experiment
@@ -84,9 +95,10 @@ def main():
     # run every (model, world_size, trial) combination
     for cfg in MODELS:
         for world_size in WORKER_COUNTS:
-            for trial in range(1, TRIALS + 1):
-                print(f"\n=== model={cfg['model']} | workers={world_size} | trial={trial}/{TRIALS} ===")
-                write_compose_file(world_size, cfg, trial)
+            for trial in range(1, args.trials + 1):
+                mode = "no_sync" if args.no_sync else "ddp"
+                print(f"\n=== mode={mode} | model={cfg['model']} | workers={world_size} | trial={trial}/{args.trials} ===")
+                write_compose_file(world_size, cfg, trial, args.no_sync)
 
                 try:
                     # --abort-on-container-exit stops all workers if one crashes/OOMs
