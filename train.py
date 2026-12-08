@@ -2,8 +2,8 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 
-import load_data
-from models import LogisticRegression, MLP
+import logreg_mlp.load_data as load_data
+from logreg_mlp.models import LogisticRegression, MLP
 
 # model = LogisticRegression(54, 7)
 model = MLP(54, 7)

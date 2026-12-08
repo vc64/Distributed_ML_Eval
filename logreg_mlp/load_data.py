@@ -2,13 +2,11 @@ import os
 
 from sklearn.datasets import fetch_covtype
 import pandas as pd
-from torch.utils.data import Dataset, DataLoader
-import torch
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 import numpy as np
 
-from load_data_util import build_dataloader
+#from logreg_mlp.load_data_util import build_dataloader
 
 # load dataset using sklearn, first time will take a while due to download time
 covtype = fetch_covtype()
@@ -60,14 +58,15 @@ X_train.iloc[:, :10] = scaler.fit_transform(X_train.iloc[:, :10])
 X_test.iloc[:, :10] = scaler.transform(X_test.iloc[:, :10])
 
 data_dir = "data"
+os.makedirs(data_dir, exist_ok=True)
 np.save("data/X_train.npy", X_train.astype(np.float32))
 np.save("data/y_train.npy", y_train.astype(np.int64))
 np.save("data/X_test.npy", X_test.astype(np.float32))
 np.save("data/y_test.npy", y_test.astype(np.int64))
 np.save("data/feature_names.npy", X.columns.values)
 
-train_loader, _ = build_dataloader("data/X_train.npy", "data/y_train.npy", 16)
-train_loader, _ = build_dataloader("data/X_test.npy", "data/y_test.npy", 16)
+#train_loader, _ = build_dataloader("data/X_train.npy", "data/y_train.npy", 16)
+#train_loader, _ = build_dataloader("data/X_test.npy", "data/y_test.npy", 16)
 
 os.makedirs("data", exist_ok=True)
 train_data.to_parquet("data/train_data.parquet")

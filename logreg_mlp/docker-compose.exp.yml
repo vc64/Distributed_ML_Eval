@@ -1,0 +1,104 @@
+x-worker-common: &worker-common
+  image: distributed_ml_eval:latest
+  volumes:
+    - ../data:/app/data:ro
+    - ./results:/app/results
+  networks:
+    - ml_net
+  cpus: "1.0"
+  mem_limit: 1g
+  memswap_limit: 1g
+  environment: &common-env
+    MASTER_ADDR: worker0
+    MASTER_PORT: "29500"
+    WORLD_SIZE: "16"
+    OMP_NUM_THREADS: "1"
+    MKL_NUM_THREADS: "1"
+    GLOO_SOCKET_IFNAME: eth0
+  command: ["--model", "mlp", "--global-batch-size", "2048", "--epochs", "20", "--lr", "0.003", "--trial", "1", "--mem-limit", "1g", "--results-file", "results/scaling_results_no_sync.csv", "--no-sync"]
+
+services:
+  worker0:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "0"
+  worker1:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "1"
+  worker2:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "2"
+  worker3:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "3"
+  worker4:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "4"
+  worker5:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "5"
+  worker6:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "6"
+  worker7:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "7"
+  worker8:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "8"
+  worker9:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "9"
+  worker10:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "10"
+  worker11:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "11"
+  worker12:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "12"
+  worker13:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "13"
+  worker14:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "14"
+  worker15:
+    <<: *worker-common
+    environment:
+      <<: *common-env
+      RANK: "15"
+
+networks:
+  ml_net:
+    driver: bridge
