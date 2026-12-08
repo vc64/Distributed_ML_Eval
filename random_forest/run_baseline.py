@@ -1,4 +1,5 @@
 import argparse
+import json
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -40,6 +41,12 @@ def main():
         type=Path,
         default=Path("results/random_forest_runs.csv"),
     )
+    parser.add_argument("--run-id", default="")
+    parser.add_argument(
+        "--metrics-file",
+        type=Path,
+        help="Write the fit window and workload as JSON",
+    )
     args = parser.parse_args()
 
     if args.trees < 1:
@@ -49,6 +56,7 @@ def main():
 
     features_train, features_test, labels_train, labels_test = load_data(args.data_dir)
 
+    fit_start = time.time()
     started_at = time.perf_counter()
     forest = train_forest(
         features_train,
@@ -58,6 +66,7 @@ def main():
         random_state=args.random_state,
     )
     training_seconds = time.perf_counter() - started_at
+    fit_end = time.time()
 
     predictions = forest.predict(features_test)
     accuracy = accuracy_score(labels_test, predictions)
@@ -69,6 +78,7 @@ def main():
         [
             {
                 "timestamp": datetime.now(timezone.utc).isoformat(),
+                "run_id": args.run_id,
                 "model": "sklearn_random_forest",
                 "trees": args.trees,
                 "max_depth": args.max_depth,
@@ -82,8 +92,41 @@ def main():
             }
         ]
     )
-    write_header = not results_file.exists() or results_file.stat().st_size == 0
-    results.to_csv(results_file, mode="a", header=write_header, index=False)
+    # Concatenate rather than append so rows written before a column was
+    # added stay aligned with the header.
+    if results_file.exists() and results_file.stat().st_size > 0:
+        results = pd.concat([pd.read_csv(results_file), results], ignore_index=True)
+    results.to_csv(results_file, index=False)
+
+    if args.metrics_file:
+        branches = sum(
+            int((tree.tree_.children_left != -1).sum()) for tree in forest.estimators_
+        )
+        n_rows = len(labels_train)
+        args.metrics_file.parent.mkdir(parents=True, exist_ok=True)
+        args.metrics_file.write_text(
+            json.dumps(
+                {
+                    "run_id": args.run_id,
+                    "model": "sklearn_random_forest",
+                    "node_count": 1,
+                    "fit_start": fit_start,
+                    "fit_end": fit_end,
+                    "branches_total": branches,
+                    "workers": {
+                        "sklearn": {
+                            "tasks": 1,
+                            "trees": len(forest.estimators_),
+                            "rows_held": n_rows,
+                            # Bootstrap draws: each tree samples n_rows rows.
+                            "rows_read": n_rows * len(forest.estimators_),
+                            "branches": branches,
+                        }
+                    },
+                },
+                indent=2,
+            )
+        )
 
     print(f"train_rows: {len(labels_train)}")
     print(f"test_rows: {len(labels_test)}")

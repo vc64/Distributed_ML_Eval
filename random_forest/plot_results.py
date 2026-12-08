@@ -4,7 +4,8 @@ Reads the run CSVs in results/ and writes PNG figures plus a Markdown table
 to results/plots/. Only runs from --since onward are plotted, so results
 from other hosts or setups are not mixed in.
 
-Each run is labeled by what the GPU was doing during its fit, from
+The figures show every run plus the median per worker count. summary.md
+also labels each run by what the GPU was doing during its fit, from
 results/gpu_usage.csv: on the GB10 the GPU shares memory with the CPU, and
 GPU inference slows CPU tree fitting. Runs whose fit window the GPU log covers
 less than 90% of are labeled "not logged".
@@ -38,12 +39,8 @@ INK_2 = "#52514e"
 MUTED = "#898781"
 GRID = "#e1e0d9"
 AXIS = "#c3c2b7"
-STATUS_COLOR = {"idle": "#2a78d6", "busy": "#eb6834", "not logged": MUTED}
-STATUS_LABEL = {
-    "idle": "GPU idle",
-    "busy": "GPU busy (llama-server)",
-    "not logged": "GPU not logged",
-}
+SPARK_COLOR = "#2a78d6"
+SKLEARN_COLOR = "#eb6834"
 METRIC_COLOR = "#4a3aa7"
 
 plt.rcParams.update(
@@ -88,7 +85,15 @@ def load_runs(results_dir, since):
     sk["model"], mllib["model"], tree["model"] = "sklearn", "Spark MLlib", "Spark tree-parallel"
     for frame in (sk, mllib, tree):
         frame["node_count"] = frame["node_count"].astype(int)
+    # Spark does not split the seeds evenly (PySpark batches them), so use the
+    # trees each worker actually fitted when worker_metrics.csv has them.
     tree["trees_per_task"] = [math.ceil(TREES / n) for n in tree["node_count"]]
+    metrics_file = results_dir / "worker_metrics.csv"
+    if metrics_file.exists() and "run_id" in tree:
+        metrics = pd.read_csv(metrics_file)
+        max_trees = metrics[metrics["role"] == "worker"].groupby("run_id")["trees"].max()
+        actual = tree["run_id"].map(max_trees)
+        tree["trees_per_task"] = actual.fillna(tree["trees_per_task"]).astype(int)
     tree["seconds_per_tree"] = tree["task_fit_seconds_max"] / tree["trees_per_task"]
     sk["seconds_per_tree"] = sk["training_seconds"] / TREES
     return sk, mllib, tree
@@ -120,40 +125,32 @@ def worker_axis(ax):
     ax.grid(axis="x", visible=False)
 
 
-def scatter_status(ax, x, y, statuses, marker="o", size=60):
-    for status in STATUS_COLOR:
-        mask = [s == status for s in statuses]
-        if any(mask):
-            ax.scatter(
-                [v for v, m in zip(x, mask) if m],
-                [v for v, m in zip(y, mask) if m],
-                s=size,
-                marker=marker,
-                color=STATUS_COLOR[status],
-                edgecolor=SURFACE,
-                linewidth=2,
-                zorder=3,
-            )
+def scatter(ax, x, y, color, marker="o", size=60):
+    ax.scatter(x, y, s=size, marker=marker, color=color, edgecolor=SURFACE,
+               linewidth=2, zorder=3)
 
 
-def clean_line(ax, frame, column):
-    idle = frame[frame["gpu"] == "idle"].groupby("node_count")[column].median()
-    if len(idle) > 1:
-        ax.plot(idle.index, idle.values, color=STATUS_COLOR["idle"], linewidth=2,
-                solid_capstyle="round", zorder=2)
-    return idle
+def median_line(ax, frame, column):
+    median = frame.groupby("node_count")[column].median()
+    ax.plot(median.index, median.values, color=SPARK_COLOR, linewidth=2,
+            solid_capstyle="round", zorder=2)
+    return median
 
 
-def status_legend(fig, statuses, extra=()):
+def plot_sklearn(ax, sk, column):
+    """sklearn: one core, no Spark - shown left of the 1-worker tick."""
+    scatter(ax, [0.82] * len(sk), sk[column], SKLEARN_COLOR, marker="D", size=45)
+
+
+def legend(fig):
     handles = [
-        Line2D([], [], marker="o", linestyle="", markersize=8,
-               markerfacecolor=STATUS_COLOR[s], markeredgecolor=SURFACE, label=STATUS_LABEL[s])
-        for s in STATUS_COLOR
-        if s in statuses
+        Line2D([], [], color=SPARK_COLOR, linewidth=2, marker="o", markersize=7,
+               markeredgecolor=SURFACE, label="Spark run (line: median)"),
+        Line2D([], [], linestyle="", marker="D", markersize=6, color=SKLEARN_COLOR,
+               markeredgecolor=SURFACE, label="sklearn, 1 core"),
     ]
-    handles += list(extra)
     fig.legend(handles=handles, loc="lower center", ncol=len(handles),
-               bbox_to_anchor=(0.5, -0.01), labelcolor=INK_2, handletextpad=0.4)
+               bbox_to_anchor=(0.5, -0.01), labelcolor=INK_2, handletextpad=0.5)
 
 
 def plot_fit_time(sk, mllib, tree, out):
@@ -161,36 +158,24 @@ def plot_fit_time(sk, mllib, tree, out):
     fig.suptitle("Random forest fit time vs. number of Spark workers",
                  x=0.06, ha="left", fontsize=13, fontweight="bold")
     fig.text(0.06, 0.885, "50 trees, max depth 20, Covertype (464,809 training rows). "
-             "Line: median of GPU-idle runs.", color=INK_2, fontsize=9)
+             "Dots: individual runs.", color=INK_2, fontsize=9)
 
     for ax, frame, title in ((axes[0], mllib, "Spark MLlib (row-parallel)"),
                              (axes[1], tree, "Spark tree-parallel")):
-        scatter_status(ax, frame["node_count"], frame["training_seconds"], frame["gpu"])
-        idle = clean_line(ax, frame, "training_seconds")
-        if len(idle):
-            n = idle.index.max()
-            ax.annotate(f"{idle[n]:.0f} s", (n, idle[n]), xytext=(8, 0),
-                        textcoords="offset points", va="center", color=INK, fontsize=9)
+        scatter(ax, frame["node_count"], frame["training_seconds"], SPARK_COLOR)
+        median = median_line(ax, frame, "training_seconds")
+        n = median.index.max()
+        ax.annotate(f"{median[n]:.0f} s", (n, median[n]), xytext=(8, 0),
+                    textcoords="offset points", va="center", color=INK, fontsize=9)
         ax.set_title(title, pad=10)
         ax.set_ylabel("Fit time (s)")
         ax.set_ylim(0, frame["training_seconds"].max() * 1.15)
         worker_axis(ax)
 
-    # sklearn: one core, no Spark - shown left of the 1-worker tick.
-    ax = axes[1]
-    sk_x = [0.82] * len(sk)
-    scatter_status(ax, sk_x, sk["training_seconds"], sk["gpu"], marker="D", size=45)
-    ax.annotate("sklearn", (0.82, sk["training_seconds"].min()), xytext=(0, -14),
-                textcoords="offset points", ha="center", color=INK_2, fontsize=8)
-    ax.set_ylim(0, max(tree["training_seconds"].max(), sk["training_seconds"].max()) * 1.15)
+    plot_sklearn(axes[1], sk, "training_seconds")
+    axes[1].set_ylim(0, max(tree["training_seconds"].max(), sk["training_seconds"].max()) * 1.15)
 
-    statuses = set(mllib["gpu"]) | set(tree["gpu"]) | set(sk["gpu"])
-    shape = [
-        Line2D([], [], marker="o", linestyle="", markersize=7, color=INK_2, label="Spark run"),
-        Line2D([], [], marker="D", linestyle="", markersize=6, color=INK_2,
-               label="sklearn, 1 core"),
-    ]
-    status_legend(fig, statuses, shape)
+    legend(fig)
     fig.tight_layout(rect=(0, 0.07, 1, 0.9))
     fig.savefig(out, dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -201,23 +186,17 @@ def plot_per_tree(sk, tree, out):
     fig.suptitle("Seconds per tree on one core, tree-parallel Spark",
                  x=0.08, ha="left", fontsize=13, fontweight="bold")
     fig.text(0.08, 0.885, "Slowest task's fit time / its tree count. "
-             "A busy GPU slows every core; GPU-idle runs stay near 0.5 s per tree.",
-             color=INK_2, fontsize=9)
-    scatter_status(ax, tree["node_count"], tree["seconds_per_tree"], tree["gpu"])
-    scatter_status(ax, [0.82] * len(sk), sk["seconds_per_tree"], sk["gpu"], marker="D", size=45)
-    ax.annotate("sklearn", (0.82, sk["seconds_per_tree"].min()), xytext=(0, -14),
-                textcoords="offset points", ha="center", color=INK_2, fontsize=8)
-    idle = clean_line(ax, tree, "seconds_per_tree")
-    if len(idle):
-        n = idle.index.max()
-        ax.annotate(f"{idle[n]:.2f} s/tree idle", (n, idle[n]), xytext=(8, -2),
-                    textcoords="offset points", va="center", color=INK, fontsize=9)
+             "Dots: individual runs.", color=INK_2, fontsize=9)
+    scatter(ax, tree["node_count"], tree["seconds_per_tree"], SPARK_COLOR)
+    plot_sklearn(ax, sk, "seconds_per_tree")
+    median = median_line(ax, tree, "seconds_per_tree")
+    n = median.index.max()
+    ax.annotate(f"{median[n]:.2f} s/tree", (n, median[n]), xytext=(8, 0),
+                textcoords="offset points", va="center", color=INK, fontsize=9)
     ax.set_ylabel("Seconds per tree")
     ax.set_ylim(0, max(tree["seconds_per_tree"].max(), sk["seconds_per_tree"].max()) * 1.2)
     worker_axis(ax)
-    shape = [Line2D([], [], marker="D", linestyle="", markersize=6, color=INK_2,
-                    label="sklearn, 1 core")]
-    status_legend(fig, set(tree["gpu"]) | set(sk["gpu"]), shape)
+    legend(fig)
     fig.tight_layout(rect=(0, 0.07, 1, 0.9))
     fig.savefig(out, dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -280,7 +259,9 @@ def main():
     parser = argparse.ArgumentParser(description="Plot random forest results")
     parser.add_argument("--results-dir", type=Path, default=Path("results"))
     parser.add_argument("--out-dir", type=Path, default=Path("results/plots"))
-    parser.add_argument("--since", default="2026-12-07T21:30:00+00:00",
+    # Earlier runs: MLlib cached all training data on one worker, and a GPU
+    # job on the same host slowed many fits. 22:45Z is the first fixed run.
+    parser.add_argument("--since", default="2026-12-07T22:45:00+00:00",
                         help="Only plot runs from this UTC time on")
     args = parser.parse_args()
 

@@ -14,6 +14,7 @@ machine. The trade-off: every worker must hold the whole training set.
 """
 
 import argparse
+import json
 import socket
 import time
 from datetime import datetime, timezone
@@ -83,9 +84,18 @@ def make_train_partition(train_path, max_depth):
             "load_seconds": load_seconds,
             "fit_seconds": fit_seconds,
             "trees": trees,
+            "rows_held": n_rows,
+            # Bootstrap draws: each tree samples n_rows rows with replacement.
+            "rows_read": n_rows * len(trees),
+            "branches": sum(count_branches(t) for t in trees),
         }
 
     return train_partition
+
+
+def count_branches(tree):
+    """Split (internal) nodes of a fitted scikit-learn tree."""
+    return int((tree.tree_.children_left != -1).sum())
 
 
 def predict(trees, features):
@@ -145,6 +155,12 @@ def main():
         type=Path,
         default=Path("results/spark_tree_parallel_runs.csv"),
     )
+    parser.add_argument("--run-id", default="")
+    parser.add_argument(
+        "--metrics-file",
+        type=Path,
+        help="Write the fit window and per-worker workload here as JSON",
+    )
     args = parser.parse_args()
 
     if args.trees < 1:
@@ -184,6 +200,7 @@ def main():
         train_path = str(args.data_dir.resolve() / "train_data.parquet")
         seeds = tree_seeds(args.random_state, args.trees)
 
+        fit_start = time.time()
         started_at = time.perf_counter()
         parts = (
             spark.sparkContext.parallelize(seeds, numSlices=task_count)
@@ -191,6 +208,7 @@ def main():
             .collect()
         )
         training_seconds = time.perf_counter() - started_at
+        fit_end = time.time()
 
         # Keep trees in seed order so the forest does not depend on scheduling.
         trees = [tree for part in parts for tree in part["trees"]]
@@ -209,6 +227,7 @@ def main():
             [
                 {
                     "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "run_id": args.run_id,
                     "model": "spark_tree_parallel",
                     "spark_master": args.master,
                     "spark_version": spark.version,
@@ -237,6 +256,35 @@ def main():
                 ignore_index=True,
             )
         results.to_csv(results_file, index=False)
+
+        if args.metrics_file:
+            workers = {}
+            for part in parts:
+                worker = workers.setdefault(
+                    part["host"],
+                    {"tasks": 0, "trees": 0, "rows_held": 0, "rows_read": 0, "branches": 0},
+                )
+                worker["tasks"] += 1
+                worker["trees"] += len(part["trees"])
+                # Each task loads its own full copy of the training set.
+                worker["rows_held"] = max(worker["rows_held"], part["rows_held"])
+                worker["rows_read"] += part["rows_read"]
+                worker["branches"] += part["branches"]
+            args.metrics_file.parent.mkdir(parents=True, exist_ok=True)
+            args.metrics_file.write_text(
+                json.dumps(
+                    {
+                        "run_id": args.run_id,
+                        "model": "spark_tree_parallel",
+                        "node_count": args.node_count,
+                        "fit_start": fit_start,
+                        "fit_end": fit_end,
+                        "branches_total": sum(count_branches(t) for t in trees),
+                        "workers": workers,
+                    },
+                    indent=2,
+                )
+            )
 
         print(f"trees: {args.trees}")
         print(f"max_depth: {args.max_depth}")

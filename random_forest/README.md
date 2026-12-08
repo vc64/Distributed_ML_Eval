@@ -24,6 +24,11 @@ Records data prep time, fitting time, and accuracy + macro F1.
 - `run_baseline.py` and `sk_model.py` train the single-node scikit-learn
   baseline (one core, `n_jobs=1`, same trees/depth/seed) in the `sklearn`
   container
+- `container_metrics.py` runs on the host during each fit: it samples every
+  worker container's memory and CPU from its cgroup, then joins them with the
+  rows and branches each training script reports (see "Per-worker metrics")
+- `plot_results.py` turns the results CSVs into figures and a Markdown table
+  under `results/plots/` (needs matplotlib and pandas in `.venv`)
 
 ## Spark roles
 
@@ -36,6 +41,13 @@ enough tasks to schedule across the configured cores. Its time is included in
 `data_prep_seconds`; `training_seconds` measures the forest's `.fit()` call.
 Add those two fields to estimate preparation-plus-fit time; Spark startup and
 test evaluation are outside those timers.
+
+Before the data is loaded, the driver waits for every executor to register,
+and `spark.shuffle.reduceLocality.enabled` is off. Without both, the
+repartitioned partitions were all placed (and cached) on the one executor
+that read the parquet file, and Spark's locality kept every fit task there:
+MLlib runs before 2026-12-07T22:45Z trained on a single worker whatever the
+worker count, which is why they did not speed up.
 
 From the repository root, prepare the fixed, stratified Covertype split:
 
@@ -63,7 +75,15 @@ It downloads and splits the data if `data/` has none, then runs the
 scikit-learn baseline and Spark with 1, 2, 4 and 8 workers. Even rounds run
 in reverse order, so drift over time shows up as a difference between rounds.
 CPU model, core speeds, power state and the core pinning are appended to
-`results/host_info.txt`.
+`results/host_info.txt`. Per-worker metrics go to `results/worker_metrics.csv`
+(see below).
+
+To plot the results afterwards:
+
+```bash
+uv venv .venv && uv pip install --python .venv/bin/python matplotlib pandas
+.venv/bin/python random_forest/plot_results.py   # --since <UTC time> to pick runs
+```
 
 Before running on a new computer:
 
@@ -74,6 +94,34 @@ Before running on a new computer:
 - Keep the laptop plugged in and the power profile unchanged during the run,
   and close heavy background apps.
 - Only compare timings from the same computer.
+- Check nothing else is using the GPU (`nvidia-smi`) on hosts where the GPU
+  shares memory with the CPU, such as the NVIDIA GB10: GPU inference there
+  slowed single-core tree fitting about 1.75x.
+
+## Per-worker metrics
+
+During every fit, `container_metrics.py sample` (pinned to the shell variable `SAMPLER_CPUSET`,
+default core 3) reads each container's cgroup every 0.25 s. The training
+scripts take `--run-id` and `--metrics-file` and write the fit's start/end
+time and per-worker workload as JSON. `container_metrics.py summarize` joins
+the two and appends one row per container to `results/worker_metrics.csv`;
+the raw samples and JSON stay in `results/runs/`. Every results CSV carries the
+same `run_id`.
+
+| column | meaning |
+| --- | --- |
+| `avg_cpu_cores` | CPU time used during the fit / fit wall time (1.0 = one core busy) |
+| `peak_memory_mb` | highest sampled cgroup memory, including page cache |
+| `peak_anon_mb` | highest sampled process (anonymous) memory |
+| `peak_swap_mb` | highest sampled swap use; it can be left over from earlier runs |
+| `memory_limit_hits` | times the container reached its memory limit during the fit |
+| `rows_held` | training rows the worker holds: its cached partitions (MLlib) or the whole set (tree-parallel, sklearn) |
+| `rows_read` | MLlib: records the worker read across every stage of the fit; tree-parallel and sklearn: bootstrap rows drawn (trees x rows) |
+| `trees`, `branches` | trees fitted and their split nodes; MLlib has none per worker, because the driver chooses every split from all workers' statistics |
+| `model_branches_total` | split nodes in the whole forest |
+
+Memory is sampled, so spikes shorter than 0.25 s can be missed. The
+`spark-client` row is the driver.
 
 ## Docker Spark Cluster
 
@@ -169,9 +217,10 @@ docker compose -f random_forest/docker-compose.yml exec spark-client \
 Runs append to `results/spark_tree_parallel_runs.csv`. `training_seconds` is
 the wall time of the Spark job, including each task's data load
 (`task_load_seconds_max`) and Python worker startup; `task_fit_seconds_max`
-is the slowest task's fitting time. With 50 trees, work splits unevenly past a
-few workers (8 workers: 7 trees on some, 6 on others), and more than 50
-workers cannot help.
+is the slowest task's fitting time. PySpark does not split the 50 seeds
+evenly: it batches them in groups of `50 // workers`, so with 4 workers the
+tasks get 12, 12, 12 and 14 trees, and with 8 workers seven get 6 and one
+gets 8. The slowest task sets the time. More than 50 workers cannot help.
 
 ## scikit-learn baseline
 
