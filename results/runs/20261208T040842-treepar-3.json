@@ -1,0 +1,31 @@
+{
+  "run_id": "20261208T040842-treepar-3",
+  "model": "spark_tree_parallel",
+  "node_count": 3,
+  "fit_start": 1796720928.8443718,
+  "fit_end": 1796720940.5352619,
+  "branches_total": 645722,
+  "workers": {
+    "spark-worker-3": {
+      "tasks": 1,
+      "trees": 16,
+      "rows_held": 464809,
+      "rows_read": 7436944,
+      "branches": 193279
+    },
+    "spark-worker-1": {
+      "tasks": 1,
+      "trees": 16,
+      "rows_held": 464809,
+      "rows_read": 7436944,
+      "branches": 203224
+    },
+    "spark-worker-2": {
+      "tasks": 1,
+      "trees": 18,
+      "rows_held": 464809,
+      "rows_read": 8366562,
+      "branches": 249219
+    }
+  }
+}
