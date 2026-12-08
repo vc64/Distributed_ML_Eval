@@ -1,5 +1,4 @@
 model,world_size,trial,global_batch_size,local_batch_size,epochs,lr,mem_limit,train_sec,max_peak_rss_mb,test_acc,test_macro_f1
-logreg,1,1,2048,2048,15,0.05,1g,17.9897,551.87,0.722,0.5358
 logreg,1,1,2048,2048,15,0.05,1g,16.9827,552.05,0.722,0.5358
 logreg,2,1,2048,1024,15,0.05,1g,9.9525,554.41,0.7239,0.5166
 logreg,3,1,2048,682,15,0.05,1g,7.1947,552.57,0.7233,0.5249
