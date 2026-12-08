@@ -72,7 +72,8 @@ ROUNDS=3 bash random_forest/run_experiment.sh
 ```
 
 It downloads and splits the data if `data/` has none, then runs the
-scikit-learn baseline and Spark with 1, 2, 4 and 8 workers. Even rounds run
+scikit-learn baseline and Spark with every worker count in `WORKER_COUNTS`
+(default 1 to 16; e.g. `WORKER_COUNTS="1 2 4 8"` for the shorter run). Even rounds run
 in reverse order, so drift over time shows up as a difference between rounds.
 CPU model, core speeds, power state and the core pinning are appended to
 `results/host_info.txt`. Per-worker metrics go to `results/worker_metrics.csv`
@@ -134,6 +135,7 @@ is pinned to its own physical core with `cpuset`. Defaults (override in
 | `spark-master` | 0 | 768m |
 | `spark-client` (driver) | 1-2 | 2g |
 | `spark-worker-1` … `spark-worker-8` | 4 … 11 | 1280m each |
+| `spark-worker-9` … `spark-worker-16` | 12 … 19 (needs a 20-core host; set in `.env`) | 1280m each |
 | `sklearn` | 4 (shared with `spark-worker-1`; never run both at once) | 1280m |
 
 Workers are separate services, so start only the ones a run needs. Build and

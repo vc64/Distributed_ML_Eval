@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the scikit-learn baseline and both Spark random forests (MLlib and
-# tree-parallel) with 1, 2, 4 and 8 workers, ROUNDS times (default 2). Even
+# tree-parallel) with each worker count in WORKER_COUNTS (default 1-16),
+# ROUNDS times (default 2). Even
 # rounds run the configurations in reverse order, so drift over time (heat,
 # battery, background load) shows up as a difference between rounds instead
 # of favoring one configuration.
@@ -8,6 +9,10 @@
 # Usage, from the repository root:
 #   bash random_forest/run_experiment.sh            # 2 rounds
 #   ROUNDS=3 bash random_forest/run_experiment.sh
+#   WORKER_COUNTS="1 2 4 8" bash random_forest/run_experiment.sh
+#
+# Counts above 8 need WORKER9_CPUSET... set in random_forest/.env for this
+# host (see .env.example); the compose file defines up to 16 workers.
 #
 # Results append to results/random_forest_runs.csv (scikit-learn),
 # results/spark_random_forest_runs.csv (Spark MLlib) and
@@ -24,6 +29,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROUNDS=${ROUNDS:-2}
+WORKER_COUNTS=${WORKER_COUNTS:-$(seq -s ' ' 1 16)}
+MAX_WORKERS=$(printf '%s\n' $WORKER_COUNTS | sort -n | tail -1)
 DC="docker compose -f random_forest/docker-compose.yml"
 OWNER="$(id -u):$(id -g)"
 
@@ -91,7 +98,7 @@ wait_for_workers() {
 
 run_sklearn() {
   echo "== round $1: sklearn"
-  $DC stop $(for i in $(seq 1 8); do echo spark-worker-$i; done) spark-client >/dev/null 2>&1 || true
+  $DC stop $(for i in $(seq 1 "$MAX_WORKERS"); do echo spark-worker-$i; done) spark-client >/dev/null 2>&1 || true
   $DC up -d sklearn >/dev/null 2>&1
   local run_id
   run_id=$(new_run_id sklearn)
@@ -108,8 +115,8 @@ run_sklearn() {
 run_spark() {
   local round=$1 n=$2 run_id services
   echo "== round $round: spark, $n workers"
-  if [ "$n" -lt 8 ]; then
-    $DC stop $(for i in $(seq $((n + 1)) 8); do echo spark-worker-$i; done) >/dev/null 2>&1 || true
+  if [ "$n" -lt "$MAX_WORKERS" ]; then
+    $DC stop $(for i in $(seq $((n + 1)) "$MAX_WORKERS"); do echo spark-worker-$i; done) >/dev/null 2>&1 || true
   fi
   $DC up -d spark-master spark-client \
     $(for i in $(seq 1 "$n"); do echo spark-worker-$i; done) >/dev/null 2>&1
@@ -148,9 +155,9 @@ run_spark() {
 
 for round in $(seq 1 "$ROUNDS"); do
   if [ $((round % 2)) -eq 1 ]; then
-    order="sklearn 1 2 4 8"
+    order="sklearn $WORKER_COUNTS"
   else
-    order="8 4 2 1 sklearn"
+    order="$(printf '%s\n' $WORKER_COUNTS | tac | tr '\n' ' ')sklearn"
   fi
   for config in $order; do
     if [ "$config" = sklearn ]; then
