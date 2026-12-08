@@ -1,0 +1,74 @@
+{
+  "run_id": "20261208T033723-mllib-16",
+  "model": "spark_random_forest",
+  "node_count": 16,
+  "fit_start": 1796719068.746454,
+  "fit_end": 1796719135.2066348,
+  "branches_total": 209862,
+  "workers": {
+    "spark-worker-8": {
+      "rows_held": 29050,
+      "rows_read": 840655
+    },
+    "spark-worker-13": {
+      "rows_held": 29050,
+      "rows_read": 840681
+    },
+    "spark-worker-12": {
+      "rows_held": 29051,
+      "rows_read": 840655
+    },
+    "spark-worker-4": {
+      "rows_held": 29051,
+      "rows_read": 840631
+    },
+    "spark-worker-15": {
+      "rows_held": 29051,
+      "rows_read": 840684
+    },
+    "spark-worker-9": {
+      "rows_held": 29050,
+      "rows_read": 840666
+    },
+    "spark-worker-6": {
+      "rows_held": 29050,
+      "rows_read": 840682
+    },
+    "spark-worker-1": {
+      "rows_held": 29051,
+      "rows_read": 840655
+    },
+    "spark-worker-16": {
+      "rows_held": 29050,
+      "rows_read": 840676
+    },
+    "spark-worker-2": {
+      "rows_held": 29051,
+      "rows_read": 840679
+    },
+    "spark-worker-3": {
+      "rows_held": 29051,
+      "rows_read": 840653
+    },
+    "spark-worker-10": {
+      "rows_held": 29051,
+      "rows_read": 840703
+    },
+    "spark-worker-7": {
+      "rows_held": 29051,
+      "rows_read": 840598
+    },
+    "spark-worker-5": {
+      "rows_held": 29051,
+      "rows_read": 840684
+    },
+    "spark-worker-11": {
+      "rows_held": 29050,
+      "rows_read": 840673
+    },
+    "spark-worker-14": {
+      "rows_held": 29050,
+      "rows_read": 840617
+    }
+  }
+}

@@ -1,0 +1,16 @@
+FROM python:3.14-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openjdk-21-jre-headless procps \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY requirements-spark.txt .
+RUN pip install --no-cache-dir -r requirements-spark.txt
+
+COPY spark_baseline.py spark_tree_parallel.py run_baseline.py sk_model.py ./
+
+ENV SPARK_HOME=/usr/local/lib/python3.14/site-packages/pyspark
+ENV PATH="${SPARK_HOME}/bin:${PATH}"
+ENV PYTHONUNBUFFERED=1

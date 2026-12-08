@@ -1,3 +1,5 @@
+import os
+
 from sklearn.datasets import fetch_covtype
 import pandas as pd
 from torch.utils.data import Dataset, DataLoader
@@ -67,8 +69,9 @@ np.save("data/feature_names.npy", X.columns.values)
 train_loader, _ = build_dataloader("data/X_train.npy", "data/y_train.npy", 16)
 train_loader, _ = build_dataloader("data/X_test.npy", "data/y_test.npy", 16)
 
-# train_data.to_parquet("data/train_data.parquet")
-# test_data.to_parquet("data/test_data.parquet")
+os.makedirs("data", exist_ok=True)
+train_data.to_parquet("data/train_data.parquet")
+test_data.to_parquet("data/test_data.parquet")
 
 # class CovertypeDataset(Dataset):
 #     def __init__(self, features, labels):

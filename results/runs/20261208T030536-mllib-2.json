@@ -1,0 +1,18 @@
+{
+  "run_id": "20261208T030536-mllib-2",
+  "model": "spark_random_forest",
+  "node_count": 2,
+  "fit_start": 1796717153.5853026,
+  "fit_end": 1796717295.7048078,
+  "branches_total": 217898,
+  "workers": {
+    "spark-worker-1": {
+      "rows_held": 232404,
+      "rows_read": 4715373
+    },
+    "spark-worker-2": {
+      "rows_held": 232405,
+      "rows_read": 4715395
+    }
+  }
+}
