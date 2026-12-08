@@ -10,10 +10,10 @@ MODELS = [
     {"model": "mlp", "lr": 0.003, "epochs": 20, "global_batch_size": 2048},
 ]
 WORKER_COUNTS = [1, 2, 3, 4, 6, 8, 12, 16]
-TRIALS = 3
+TRIALS = 1
 MEM_LIMIT = "1g"
 CPUS_PER_WORKER = "1.0"
-RESULTS_FILE = "results/scaling_results_extended.csv"
+RESULTS_FILE = "results/scaling_results_no_sync.csv"
 
 
 def write_compose_file(world_size, cfg, trial):

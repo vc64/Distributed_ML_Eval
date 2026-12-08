@@ -16,6 +16,8 @@ from sklearn.metrics import accuracy_score, f1_score
 import csv
 from pathlib import Path
 
+from contextlib import nullcontext
+
 def setup_distributed():
     # sets num threads per cpu to 1, or whatever OMP_NUM_THREADS is set to
     torch.set_num_threads(int(os.environ.get("OMP_NUM_THREADS", "1")))
@@ -52,6 +54,7 @@ def main():
     parser.add_argument("--trial", type=int, default=1)
     parser.add_argument("--mem-limit", type=str, default="1g")
     parser.add_argument("--results-file", type=str, default="results/scaling_results.csv")
+    parser.add_argument("--no-sync", action="store_true", help="Disable DDP AllReduce for timing breakdown")
     args = parser.parse_args()
 
     # create process group and set up distributed
@@ -93,6 +96,7 @@ def main():
     t0 = time.perf_counter()
 
     # training
+    sync_ctx = model.no_sync() if (is_distributed and args.no_sync) else nullcontext()
     for epoch in range(args.epochs):
         if train_sampler is not None:
             train_sampler.set_epoch(epoch)
@@ -100,8 +104,9 @@ def main():
         model.train()
         for batch_x, batch_y in train_loader:
             optimizer.zero_grad(set_to_none=True)
-            loss = loss_fn(model(batch_x), batch_y)
-            loss.backward()
+            with sync_ctx:
+                loss = loss_fn(model(batch_x), batch_y)
+                loss.backward()
             optimizer.step()
 
     # synchronize again to get final time taken
