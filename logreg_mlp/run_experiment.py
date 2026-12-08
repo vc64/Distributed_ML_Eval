@@ -13,7 +13,7 @@ MODELS = [
 WORKER_COUNTS = [1, 2, 3, 4, 6, 8, 12, 16]
 MEM_LIMIT = "1g"
 CPUS_PER_WORKER = "1.0"
-RESULTS_FILE = "results/scaling_results.csv"
+RESULTS_FILE = "results/scaling_results_no_sync.csv"
 
 
 def write_compose_file(world_size, cfg, trial, no_sync=False):
@@ -83,8 +83,6 @@ def main():
     parser.add_argument("--no-sync", action="store_true", help="Disable DDP AllReduce for timing breakdown")
     parser.add_argument("--trials", type=int, default=3, help="Number of trials per configuration")
     args = parser.parse_args()
-
-    RESULTS_FILE = RESULTS_FILE.split(".csv")[0] + "_no_sync.csv" if args.no_sync else RESULTS_FILE
 
     Path("results").mkdir(exist_ok=True)
 

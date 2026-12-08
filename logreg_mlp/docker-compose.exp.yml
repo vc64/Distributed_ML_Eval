@@ -15,7 +15,7 @@ x-worker-common: &worker-common
     OMP_NUM_THREADS: "1"
     MKL_NUM_THREADS: "1"
     GLOO_SOCKET_IFNAME: eth0
-  command: ["--model", "mlp", "--global-batch-size", "2048", "--epochs", "20", "--lr", "0.003", "--trial", "3", "--mem-limit", "1g", "--results-file", "results/scaling_results_extended.csv"]
+  command: ["--model", "mlp", "--global-batch-size", "2048", "--epochs", "20", "--lr", "0.003", "--trial", "1", "--mem-limit", "1g", "--results-file", "results/scaling_results_no_sync.csv", "--no-sync"]
 
 services:
   worker0:

@@ -96,7 +96,6 @@ def main():
     t0 = time.perf_counter()
 
     # training
-    sync_ctx = model.no_sync() if (is_distributed and args.no_sync) else nullcontext()
     for epoch in range(args.epochs):
         if train_sampler is not None:
             train_sampler.set_epoch(epoch)
@@ -104,6 +103,7 @@ def main():
         model.train()
         for batch_x, batch_y in train_loader:
             optimizer.zero_grad(set_to_none=True)
+            sync_ctx = model.no_sync() if (is_distributed and args.no_sync) else nullcontext()
             with sync_ctx:
                 loss = loss_fn(model(batch_x), batch_y)
                 loss.backward()
