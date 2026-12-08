@@ -4,7 +4,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 import numpy as np
 
-from logreg_mlp.load_data_util import build_dataloader
+#from logreg_mlp.load_data_util import build_dataloader
 
 # load dataset using sklearn, first time will take a while due to download time
 covtype = fetch_covtype()
@@ -62,8 +62,8 @@ np.save("data/X_test.npy", X_test.astype(np.float32))
 np.save("data/y_test.npy", y_test.astype(np.int64))
 np.save("data/feature_names.npy", X.columns.values)
 
-train_loader, _ = build_dataloader("data/X_train.npy", "data/y_train.npy", 16)
-train_loader, _ = build_dataloader("data/X_test.npy", "data/y_test.npy", 16)
+#train_loader, _ = build_dataloader("data/X_train.npy", "data/y_train.npy", 16)
+#train_loader, _ = build_dataloader("data/X_test.npy", "data/y_test.npy", 16)
 
 # train_data.to_parquet("data/train_data.parquet")
 # test_data.to_parquet("data/test_data.parquet")

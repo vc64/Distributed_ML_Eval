@@ -6,8 +6,8 @@ COMPOSE_FILE = Path("docker-compose.exp.yml")
 
 # Experiment configuration
 MODELS = [
-    {"model": "logreg", "lr": 0.05, "epochs": 15, "global_batch_size": 2048},
-    {"model": "mlp", "lr": 0.003, "epochs": 20, "global_batch_size": 2048},
+    {"model": "logreg", "lr": 0.05, "epochs": 2, "global_batch_size": 2048},
+    {"model": "mlp", "lr": 0.003, "epochs": 2, "global_batch_size": 2048},
 ]
 WORKER_COUNTS = [1, 2, 4]
 TRIALS = 1
