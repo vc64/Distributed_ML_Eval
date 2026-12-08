@@ -6,21 +6,21 @@ this host). Timings from busy or unlogged runs are not comparable.
 
 | time (UTC) | model | workers | GPU | fit (s) | s/tree | accuracy | macro F1 |
 |---|---|---|---|---|---|---|---|
-| 21:34:15 | sklearn | 1 | not logged | 21.3 | 0.43 | 0.8880 | 0.8440 |
-| 21:38:47 | Spark MLlib | 1 | not logged | 221.0 |  | 0.8389 | 0.7371 |
-| 21:39:24 | Spark tree-parallel | 1 | not logged | 28.7 | 0.47 | 0.8880 | 0.8440 |
-| 21:43:24 | Spark MLlib | 2 | not logged | 211.7 |  | 0.8384 | 0.7403 |
-| 21:43:57 | Spark tree-parallel | 2 | not logged | 24.8 | 0.84 | 0.8880 | 0.8440 |
-| 21:49:48 | Spark MLlib | 4 | not logged | 307.6 |  | 0.8381 | 0.7391 |
-| 21:50:19 | Spark tree-parallel | 4 | not logged | 18.4 | 1.05 | 0.8880 | 0.8440 |
-| 21:55:24 | Spark MLlib | 8 | not logged | 259.4 |  | 0.8404 | 0.7455 |
-| 21:55:48 | Spark tree-parallel | 8 | not logged | 12.8 | 1.16 | 0.8880 | 0.8440 |
-| 22:00:49 | Spark MLlib | 8 | not logged | 265.6 |  | 0.8404 | 0.7455 |
-| 22:01:04 | Spark tree-parallel | 8 | not logged | 6.0 | 0.56 | 0.8880 | 0.8440 |
-| 22:04:40 | Spark MLlib | 4 | idle | 191.0 |  | 0.8381 | 0.7391 |
-| 22:04:58 | Spark tree-parallel | 4 | idle | 9.9 | 0.56 | 0.8880 | 0.8440 |
-| 22:08:54 | Spark MLlib | 2 | idle | 210.9 |  | 0.8384 | 0.7403 |
-| 22:09:17 | Spark tree-parallel | 2 | idle | 15.2 | 0.51 | 0.8880 | 0.8440 |
-| 22:15:43 | Spark MLlib | 1 | busy | 352.8 |  | 0.8389 | 0.7371 |
-| 22:16:42 | Spark tree-parallel | 1 | busy | 47.4 | 0.82 | 0.8880 | 0.8440 |
-| 22:17:34 | sklearn | 1 | busy | 37.2 | 0.74 | 0.8880 | 0.8440 |
+| 22:45:27 | sklearn | 1 | idle | 21.5 | 0.43 | 0.8880 | 0.8440 |
+| 22:49:51 | Spark MLlib | 1 | idle | 219.5 |  | 0.8389 | 0.7371 |
+| 22:50:29 | Spark tree-parallel | 1 | idle | 27.4 | 0.47 | 0.8880 | 0.8440 |
+| 22:53:35 | Spark MLlib | 2 | idle | 153.7 |  | 0.8384 | 0.7403 |
+| 22:54:01 | Spark tree-parallel | 2 | idle | 16.4 | 0.54 | 0.8880 | 0.8440 |
+| 22:56:24 | Spark MLlib | 4 | idle | 108.5 |  | 0.8381 | 0.7391 |
+| 22:56:44 | Spark tree-parallel | 4 | idle | 10.4 | 0.56 | 0.8880 | 0.8440 |
+| 22:58:32 | Spark MLlib | 8 | idle | 72.8 |  | 0.8404 | 0.7455 |
+| 22:58:48 | Spark tree-parallel | 8 | idle | 6.3 | 0.49 | 0.8880 | 0.8440 |
+| 23:00:29 | Spark MLlib | 8 | idle | 72.3 |  | 0.8404 | 0.7455 |
+| 23:00:46 | Spark tree-parallel | 8 | idle | 7.3 | 0.58 | 0.8880 | 0.8440 |
+| 23:03:05 | Spark MLlib | 4 | idle | 108.8 |  | 0.8381 | 0.7391 |
+| 23:03:24 | Spark tree-parallel | 4 | idle | 9.8 | 0.52 | 0.8880 | 0.8440 |
+| 23:06:32 | Spark MLlib | 2 | idle | 158.1 |  | 0.8384 | 0.7403 |
+| 23:06:58 | Spark tree-parallel | 2 | idle | 16.6 | 0.56 | 0.8880 | 0.8440 |
+| 23:11:07 | Spark MLlib | 1 | idle | 221.3 |  | 0.8389 | 0.7371 |
+| 23:11:43 | Spark tree-parallel | 1 | idle | 27.0 | 0.48 | 0.8880 | 0.8440 |
+| 23:12:17 | sklearn | 1 | idle | 21.3 | 0.43 | 0.8880 | 0.8440 |
