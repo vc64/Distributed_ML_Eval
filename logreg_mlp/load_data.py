@@ -50,7 +50,12 @@ print()
 print("Rows with missing values:", X[pd.isna(X).any(axis=1)].shape)
 print("Missing labels:", y[pd.isnull(y)].shape)
 
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42,
+)
 
 # first 10 features are quantitative, rest are one hot encodings of categorical features (wilderness area and soil type)
 scaler = StandardScaler()
@@ -67,10 +72,6 @@ np.save("data/feature_names.npy", X.columns.values)
 
 #train_loader, _ = build_dataloader("data/X_train.npy", "data/y_train.npy", 16)
 #train_loader, _ = build_dataloader("data/X_test.npy", "data/y_test.npy", 16)
-
-os.makedirs("data", exist_ok=True)
-train_data.to_parquet("data/train_data.parquet")
-test_data.to_parquet("data/test_data.parquet")
 
 # class CovertypeDataset(Dataset):
 #     def __init__(self, features, labels):
