@@ -1,6 +1,6 @@
 __pycache__/
 *.py[cod]
-data/
-# results/
 .venv/
-.vscode/random_forest/.env
+.vscode/
+data/*.csv
+random_forest/.env
