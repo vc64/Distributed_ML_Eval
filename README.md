@@ -6,10 +6,10 @@ Final project for CS 532: Systems for Data Science.
 ## How to Run
 
 See `random_forest/README.MD` for detailed instructions on how to run the random forest experiments.
-See `logreg_mlp/README.MD` for detailed instructions on how to run the logistic regression and MLP experiments.
+See `logreg_mlp/README.MD` for detailed instructions on how to run the logistic regression and MLP experiments, as well as further details on experiment setup and results.
 
 ## Testing
-An idential 80/20 data split was for all of the models.
+An identical 80/20 data split was used for all of the models.
 Sample runs were executed first to verify that the code worked, before full training runs were executed for the experiment.
 The trends in the results were within reason and matched expectations. 
 Test accuracy and F1-scores matched the baseline across cluster sizes, as expected.
