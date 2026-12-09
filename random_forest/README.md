@@ -257,6 +257,6 @@ Spark cluster.
 
 ## AI use
 
-GitHub Copilot assisted with code generation in this folder, mainly with
-`run_baseline.py` and assistance with Spark and Docker. I am responsible for
-reviewing and understanding the code and validating the rf results.
+GitHub Copilot and Claude by Anthropic assisted with code generation in this folder, 
+mainly with `run_baseline.py` and assistance with Spark and Docker. I am responsible 
+for reviewing and understanding the code and validating the rf results.
