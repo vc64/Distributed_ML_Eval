@@ -69,26 +69,3 @@ np.save("data/y_train.npy", y_train.astype(np.int64))
 np.save("data/X_test.npy", X_test.astype(np.float32))
 np.save("data/y_test.npy", y_test.astype(np.int64))
 np.save("data/feature_names.npy", X.columns.values)
-
-#train_loader, _ = build_dataloader("data/X_train.npy", "data/y_train.npy", 16)
-#train_loader, _ = build_dataloader("data/X_test.npy", "data/y_test.npy", 16)
-
-# class CovertypeDataset(Dataset):
-#     def __init__(self, features, labels):
-#         self.features = torch.tensor(features.values, dtype=torch.float32)
-#         self.targets = torch.tensor(labels.values, dtype=torch.float32).unsqueeze(1)
-        
-#     def __len__(self):
-#         return len(self.targets)
-    
-#     def __getitem__(self, idx):
-#         return self.features[idx], self.targets[idx]
-
-# def load_data():
-#     train_data = pd.read_parquet("data/train_data.parquet")
-#     test_data = pd.read_parquet("data/test_data.parquet")
-#     train_dataset = CovertypeDataset(train_data.drop("label", axis=1), train_data["label"])
-#     test_dataset = CovertypeDataset(test_data.drop("label", axis=1), test_data["label"])
-#     train_dataloader = DataLoader(train_dataset, batch_size=2, shuffle=True)
-#     test_dataloader = DataLoader(test_dataset, batch_size=2, shuffle=True)
-#     return train_dataloader, test_dataloader

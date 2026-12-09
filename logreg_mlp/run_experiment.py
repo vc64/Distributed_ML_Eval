@@ -13,7 +13,7 @@ MODELS = [
 WORKER_COUNTS = [1, 2, 3, 4, 6, 8, 12, 16]
 MEM_LIMIT = "1g"
 CPUS_PER_WORKER = "1.0"
-RESULTS_FILE = "results/scaling_results_no_sync.csv"
+RESULTS_FILE = "results/scaling_results.csv"
 
 
 def write_compose_file(world_size, cfg, trial, no_sync=False):

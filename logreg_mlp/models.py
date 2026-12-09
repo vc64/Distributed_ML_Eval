@@ -19,13 +19,6 @@ class MLP(nn.Module):
             prev_dim = curr_dim
         layers.append(nn.Linear(curr_dim, num_classes))
         self.net = nn.Sequential(*layers)
-        # self.net = nn.Sequential(
-        #     nn.Linear(input_dim, hidden_dims[0]),
-        #     nn.ReLU(),
-        #     nn.Linear(hidden_dims[0], hidden_dims[1]),
-        #     nn.ReLU(),
-        #     nn.Linear(hidden_dims[1], num_classes)
-        # )
 
     def forward(self, x):
         return self.net(x)
