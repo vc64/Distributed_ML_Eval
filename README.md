@@ -5,8 +5,15 @@ Final project for CS 532: Systems for Data Science.
 
 ## How to Run
 
-See `random_forest/README.MD` for detailed instructions on how to run the random forest experiments.
-See `logreg_mlp/README.MD` for detailed instructions on how to run the logistic regression and MLP experiments, as well as further details on experiment setup and results.
+See `random_forest/README.md` for detailed instructions on how to run the random forest experiments.
+See `logreg_mlp/README.md` for detailed instructions on how to run the logistic regression and MLP experiments, as well as further details on experiment setup and results.
+
+## Folder and Files
+- `random_forest`: contains all code relating to random forest experiments.
+- `results`: contains the random forest related results, including experiment data and plots. For logistic regression and MLP results, please see `logreg_mlp/results`.
+- `logreg_mlp`: contains all code relating to logistic regression and MLP experiments.
+- `misc`: miscellaneous code written for testing or demo-runs of different components to our experiments. Can be disregarded.
+- `data`: not present in repository, but is generated locally once `logreg_mlp/load_data.py` is executed. Necessary for experiments. See `logreg_mlp/README.md` for details.
 
 ## Testing
 An identical 80/20 data split was used for all of the models.
@@ -62,5 +69,5 @@ MLP and tree-parallel random forests performed the best, in terms of macro F1 sc
 
 ## AI Use
 
-See `random_forest/README.MD` and `logreg_mlp` for information regarding AI use in random forest and logistic regression/MLP parts of the project.
+See `random_forest/README.md` and `logreg_mlp/README.md` for information regarding AI use in random forest and logistic regression/MLP parts of the project.
 AI was not used otherwise in this project.
