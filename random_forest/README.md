@@ -2,7 +2,7 @@
 
 ## what
 
-Trains the same Covertype rf model with Spark, while changing the number of worker containers (each with 1 CPU code and 1 GiB mem) from 1, 2, 4, 8. couldn't really figure out separating the containers onto different nodes so the containers are on simulated nodes.
+Trains the same Covertype rf model with Spark, while changing the number of worker containers (each with 1 CPU code and 1 GiB mem) from 1 through 16. Each node is its own container.
 
 Uses 50 trees, max depth 20, random seed 42.
 Records data prep time, fitting time, and accuracy + macro F1.
