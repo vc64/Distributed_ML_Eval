@@ -17,6 +17,17 @@ While hyperparameter tuning found good hyperparameters for both models, some par
 
 Unsuprisingly, we found that the MLP architecture we tried that had the most parameters (256 first layer, 128 second layer) performed the best. To balance performance with training time, we did not pursue any architectures with more parameters than this setting. We found that Logistic Regression performed best with a learning rate of 0.05, while MLP performed best with a learning rate of 0.003.
 
+## Computation time v.s. communication overhead
+From the initial results, we found that the scaling of the number of worker nodes did not offer much benefit to training time after ~3 workers. While this was initially unexpected, we realized this was likely due to tradeoffs between parallelization and communication overhead. Although distributing training across more nodes decreases the computation that each node must perform, it also increases the amount of communication required between nodes in order to compute the average gradients and then relay that gradient back to each node. 
+
+To further demonstrate this, we tested our models within a no synchronization context, which disabled synschronization between nodes and allowed us to isolate out the communication overhead from the rest of the training time. This data showed that communication overhead increased noticeably as the number of workers increased past 3, explaining why training time actually began to increase as we scaled the number of workers toward 16.
+
+Of course, in a real-world scenario with large datasets, this communication overhead would likely be outweighed by the reduction in computation time required. Since we split up the computation needed for computing gradients across multiple nodes (where each node receives a subset of the current batch and computes a gradient on that subset), the computation required for each node should theoretically decrease noticeably as the number of nodes increases. Yet, our dataset is not very large, and the models we train do not require a ton of computation to train. As a result, the trends we expect to see are easily overshadowed by the communication overhead. 
+
+This is further evidenced by the difference in our results when we tested our experiment locally versus on a remote server. The remote server we used had 20 total cores, with 10 having a clock speed of 3.9 GHz and the other 10 having a slower clock speed of 2.8 GHz. On the other hand, our local setup has 6 cores, all with an even slower clock speed of 2.6 GHz.
+
+While our local setup had fewer cores, the data points we saw still clearly portrayed the benefits to training time as the number of workers was scaled up from 1 to 4, and this scaling was stronger than what we saw on the remote server. Since the remote server has faster cores than our local setup, the savings that could be made from performing computation in parallel were diminished.
+
 ## Files
 - `load_data.py`: loads Covertype dataset via sklearn.datasets. Preprocesses by scaling numerical features and converting all features to np.float32. Labels are stored as np.int64. Splits dataset into 80/20 train-test split.
 - `load_data_util.py`: helper class and function for building dataloader from .npy files for distributed setting.
@@ -28,7 +39,7 @@ Unsuprisingly, we found that the MLP architecture we tried that had the most par
 - `Dockerfile`: specifies experiment setup per container and runs train_distributed.py.
 - `docker-compose.exp.yml`: the temporary per-experiment docker compose file, specifying node resources and other configurations.
 - `requirements.docker.txt`: short requirements file to specify what dependencies each node needs to run the distributed training script.
-- `results`: folder of experiment results (in CSVs) along with subdirectory of plots that visualize said results.
+- `results`: folder of experiment results (in CSVs) along with subdirectory of plots that visualize said results. Some of these results are older results, but `scaling_results_extended.csv` should correspond to the presented data on 1 to 16 workers with 3 trials, and `scaling_results_no_sync.csv` should contain the no-sync data.
 
 ## Running the experiments
 
