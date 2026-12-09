@@ -29,6 +29,9 @@ Records data prep time, fitting time, and accuracy + macro F1.
   rows and branches each training script reports (see "Per-worker metrics")
 - `plot_results.py` turns the results CSVs into figures and a Markdown table
   under `results/plots/` (needs matplotlib and pandas in `.venv`)
+- `plot_performance.py` takes the performance metrics (accuracy and macro F1)
+  for random forest and plots them in a comparable fashion to the logistic
+  regression and mlp performance plot.
 
 ## Spark roles
 
