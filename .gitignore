@@ -2,5 +2,5 @@ __pycache__/
 *.py[cod]
 .vscode/
 .venv/
-/data/
+data/
 random_forest/.env
