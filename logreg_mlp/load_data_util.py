@@ -5,6 +5,7 @@ from torch.utils.data.distributed import DistributedSampler
 
 
 class NpyDataset(Dataset):
+    # custom dataset class for loading dataset from .npy files
     def __init__(self, x_path, y_path):
         self.X = np.load(x_path, mmap_mode="r")
         self.y = np.load(y_path, mmap_mode="r")
@@ -26,6 +27,7 @@ def build_dataloader(
     use_mmap = False,
     shuffle = True,
 ):
+    # builds a dataset and then dataloader for the given x and y files, supporting distributed setting
     if use_mmap:
         dataset = NpyDataset(x_path, y_path)
     else:

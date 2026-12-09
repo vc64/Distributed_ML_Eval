@@ -14,6 +14,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 def set_seed(seed: int = 12390):
+    # helper to set random seed across numpy, torch, and cuda
     np.random.seed(seed)
     torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -22,6 +23,7 @@ def set_seed(seed: int = 12390):
 
 @torch.no_grad()
 def evaluate(model, X_val_gpu, y_val_gpu, loss_fn):
+    # evaluate model on validation set, works with gpu usage
     model.eval()
     logits = model(X_val_gpu)
     val_loss = loss_fn(logits, y_val_gpu).item()
@@ -35,6 +37,7 @@ def evaluate(model, X_val_gpu, y_val_gpu, loss_fn):
 
 
 def run_trial(model_type, cfg, X_tr_gpu, y_tr_gpu, X_val_gpu, y_val_gpu):
+    # run one hyperparameter tuning trial, training and validating model on given hyperparams
     set_seed(12390)
 
     if model_type == "logreg":
@@ -44,8 +47,10 @@ def run_trial(model_type, cfg, X_tr_gpu, y_tr_gpu, X_val_gpu, y_val_gpu):
     else:
         raise ValueError(f"Unknown model_type: {model_type}")
 
+    # move to gpu if applicable
     model = model.to(device)
 
+    # configure loss function and optimizer
     loss_fn = nn.CrossEntropyLoss()
     optim = torch.optim.Adam(
         model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"]
@@ -54,10 +59,12 @@ def run_trial(model_type, cfg, X_tr_gpu, y_tr_gpu, X_val_gpu, y_val_gpu):
     n = len(y_tr_gpu)
     bs = cfg["batch_size"]
 
+    # set up initial timing for measuring train time
     if device.type == "cuda":
         torch.cuda.synchronize()
     t0 = time.perf_counter()
 
+    # training loop, slices batches directly on the gpu to be efficient
     for _ in range(cfg["epochs"]):
         model.train()
         perm = torch.randperm(n, device=device)
@@ -71,6 +78,7 @@ def run_trial(model_type, cfg, X_tr_gpu, y_tr_gpu, X_val_gpu, y_val_gpu):
             loss.backward()
             optim.step()
 
+    # compute training time
     if device.type == "cuda":
         torch.cuda.synchronize()
     train_sec = time.perf_counter() - t0
@@ -82,9 +90,11 @@ def run_trial(model_type, cfg, X_tr_gpu, y_tr_gpu, X_val_gpu, y_val_gpu):
 def main():
     print(f"Using device: {device}")
 
+    # generated from logreg_mlp/load_data.py
     X = np.load("data/X_train.npy")
     y = np.load("data/y_train.npy")
 
+    # perform stratified train/validation split on training set
     X_tr, X_val, y_tr, y_val = train_test_split(
         X, y, test_size=0.15, random_state=9575, stratify=y
     )
@@ -135,7 +145,6 @@ def main():
 if __name__ == "__main__":
     main()
 
-    # results:
     # Best logreg:
     # {'lr': 0.05, 'weight_decay': 0.0, 'batch_size': 256, 'epochs': 15, 'model': 'logreg', 'train_sec': 23.38, 'val_loss': 0.6475892663002014, 'val_acc': 0.7138062591434554, 'val_macro_f1': 0.5585491714477416, 'hidden_dims': nan}
 

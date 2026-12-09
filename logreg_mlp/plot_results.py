@@ -26,7 +26,8 @@ MODEL_MARKERS = {
 }
 
 
-def load_and_merge(ddp_csv: Path, no_sync_csv: Path | None) -> pd.DataFrame:
+def load_and_merge(ddp_csv, no_sync_csv):
+    # load and merge data across trials and no-sync experiments
     ddp_df = pd.read_csv(ddp_csv)
     ddp_agg = (
         ddp_df.groupby(["model", "world_size"], as_index=False)
@@ -65,7 +66,7 @@ def load_and_merge(ddp_csv: Path, no_sync_csv: Path | None) -> pd.DataFrame:
 
         merged = pd.merge(ddp_agg, ns_agg, on=["model", "world_size"], how="left")
 
-        # At K=1 there is no DDP sync; for K>1 split into local compute vs. communication
+        # At K=1 there is no DDP sync. for K>1, split into local compute vs. communication
         merged["local_sec"] = np.where(
             merged["world_size"] == 1,
             merged["time_mean"],
@@ -83,6 +84,7 @@ def load_and_merge(ddp_csv: Path, no_sync_csv: Path | None) -> pd.DataFrame:
 
 
 def style_axes(ax, workers, xlabel, ylabel, title):
+    # set up plot style
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
     ax.set_title(title, fontweight="bold")
@@ -93,6 +95,7 @@ def style_axes(ax, workers, xlabel, ylabel, title):
 
 
 def plot_training_time(ax, df, workers):
+    # plots training time against number of workers, with std dev. shown across trials
     for model, sub in df.groupby("model"):
         ax.errorbar(
             sub["world_size"],
@@ -109,6 +112,7 @@ def plot_training_time(ax, df, workers):
 
 
 def plot_speedup(ax, df, workers):
+    # plots speedup across number of workers
     has_ns = "ns_speedup" in df.columns and df["ns_speedup"].notna().any()
 
     for model, sub in df.groupby("model"):
@@ -142,6 +146,8 @@ def plot_speedup(ax, df, workers):
 
 
 def plot_efficiency(ax, df, workers):
+    # plots percentage of ideal scaling (100%) against number of workers
+    # for 4x workers, we expect 4x scaling ideally, but this visualizes actual scaling
     for model, sub in df.groupby("model"):
         ax.plot(
             sub["world_size"],
@@ -158,6 +164,7 @@ def plot_efficiency(ax, df, workers):
 
 
 def plot_accuracy_f1(ax, df, workers):
+    # plots performance metrics (accuracy and macro F1) across worker counts
     acc_markers = {"logreg": "o", "mlp": "s"}
     f1_markers = {"logreg": "^", "mlp": "D"}
 
@@ -202,6 +209,7 @@ def plot_accuracy_f1(ax, df, workers):
 
 
 def plot_peak_rss(ax, df, workers):
+    # plots peak memory usage across number of workers
     for model, sub in df.groupby("model"):
         ax.errorbar(
             sub["world_size"],
@@ -219,6 +227,7 @@ def plot_peak_rss(ax, df, workers):
 
 
 def plot_comm_breakdown(df: pd.DataFrame, out_path: Path):
+    # creates communication overhead breakdown plots, visualizing roughly how much of training time is taken by communication
     models = [m for m in ["logreg", "mlp"] if m in df["model"].unique()]
     fig, axes = plt.subplots(1, len(models), figsize=(6.5 * len(models), 4.8), dpi=200)
     if len(models) == 1:
@@ -282,6 +291,7 @@ def plot_comm_breakdown(df: pd.DataFrame, out_path: Path):
 
 
 def plot_mlp_acc_degradation(df: pd.DataFrame, workers, out_path: Path):
+    # visualizes how performance degrades when no-sync is enabled (communication disabled between nodes)
     sub = df[df["model"] == "mlp"].sort_values("world_size")
     if sub.empty or "ns_acc_mean" not in sub.columns or sub["ns_acc_mean"].isna().all():
         return
@@ -332,6 +342,7 @@ def plot_mlp_acc_degradation(df: pd.DataFrame, workers, out_path: Path):
 
 
 def save_single(plot_fn, df, workers, out_path: Path):
+    # helper to save a single plot
     fig, ax = plt.subplots(figsize=(6.8, 4.6), dpi=200)
     plot_fn(ax, df, workers)
     fig.tight_layout()
@@ -352,6 +363,7 @@ def main():
 
     print(df.to_string(index=False))
 
+    # save individual plots
     save_single(plot_training_time, df, workers, args.out_dir / "training_time.png")
     save_single(plot_speedup, df, workers, args.out_dir / "speedup.png")
     save_single(plot_efficiency, df, workers, args.out_dir / "efficiency.png")
@@ -362,6 +374,7 @@ def main():
         plot_comm_breakdown(df, args.out_dir / "comm_breakdown.png")
         plot_mlp_acc_degradation(df, workers, args.out_dir / "mlp_ddp_vs_nosync_quality.png")
 
+    # combined plot
     fig, axes = plt.subplots(2, 2, figsize=(13, 9), dpi=200)
     plot_training_time(axes[0, 0], df, workers)
     plot_speedup(axes[0, 1], df, workers)
