@@ -125,7 +125,7 @@ def main():
         print(f"[mlp] {cfg} -> acc={res['val_acc']:.4f}, f1={res['val_macro_f1']:.4f}, t={res['train_sec']}s")
 
     df = pd.DataFrame(results)
-    df.to_csv("logreg_mlp/tuning_results.csv", index=False)
+    df.to_csv("logreg_mlp/results/tuning_results.csv", index=False)
 
     for m in ["logreg", "mlp"]:
         best = df[df["model"] == m].sort_values("val_macro_f1", ascending=False).iloc[0]

@@ -45,9 +45,11 @@ While our local setup had fewer cores, the data points we saw still clearly port
 
 To run the experiments, first download the data using `load_data.py`. This can be done by running `python logreg_mlp/load_data.py` from the main repository folder.
 
-Once the data folder has been created and the train/test data has been downloaded as .npy files, run the experiment using `python run_experiment.py`. Configure the results file that the results are written to by modifying the `RESULTS_FILE` variable on line 16.
+Once the data folder has been created and the train/test data has been downloaded as .npy files, run the experiment using `python run_experiment.py` from within the `logreg_mlp` folder. Configure the results file that the results are written to by modifying the `RESULTS_FILE` variable on line 16.
 
 For the no_sync experiment, add the `--no-sync` flag to the command, i.e. `python run_experiment.py --no-sync`. To specify how many trials to run the experiment, use `--trials N` (for N trials), i.e. `python run_experiment.py --trials 1` would run the experiment for 1 trial.
+
+Hyperparameter tuning can be ran from the main repository folder via `python logreg_mlp/hyperparam.py`. Results are generated in `logreg_mlp/results/tuning_results.csv`.
 
 ## AI use
 
